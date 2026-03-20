@@ -1,0 +1,415 @@
+# 機能設計書 (Functional Design Document)
+
+## システム構成図
+
+```mermaid
+graph TB
+    Client[クライアント]
+    Router[Router レイヤー<br/>FastAPI]
+    Service[Service レイヤー<br/>LangGraph]
+    Infra[Infrastructure レイヤー<br/>外部サービス抽象]
+    DB[(DynamoDB)]
+    LLM[Gemini 2.5 Flash]
+    ExtUA[ユーザー属性API]
+    ExtLM[長期記憶API]
+
+    Client -->|HTTP| Router
+    Router --> Service
+    Router --> DB
+    Service --> Infra
+    Service --> LLM
+    Infra --> ExtUA
+    Infra --> ExtLM
+```
+
+## 技術スタック
+
+| 分類 | 技術 | 選定理由 |
+|------|------|----------|
+| 言語 | Python 3.13 | 型ヒント・asyncio対応、豊富なAI/MLエコシステム |
+| Webフレームワーク | FastAPI | 自動バリデーション、OpenAPI生成、非同期対応 |
+| ワークフロー | LangGraph | 条件分岐・並列実行を宣言的に定義 |
+| LLM | Google Gemini 2.5 Flash | 高速なメッセージ生成 |
+| データベース | DynamoDB | サーバーレス、PAY_PER_REQUEST |
+| 設定管理 | pydantic-settings | 型安全な環境変数読み込み |
+
+## データモデル定義
+
+### エンティティ: FirstMessage
+
+```python
+{
+    "acid": str,               # アカウントID (HASH キー)
+    "message_id": str,         # UUID (RANGE キー)
+    "message": str,            # メッセージ本文 (100文字以内)
+    "source": str,             # 生成元 ("llm" | "preset")
+    "status": int,             # 状態 (0=未表示, 1=表示済, 2=選択済)
+    "category": str,           # カテゴリ名
+    "realtime": bool,          # リアルタイム性フラグ
+    "created_at": str,         # 作成日時 (ISO 8601)
+}
+```
+
+**制約**:
+- `acid`: 英数字1〜64文字 (`^[a-zA-Z0-9]{1,64}$`)
+- `message`: 100文字以内、NGワードを含まないこと
+- `status`: 0 → 1 → 2 の順序でのみ遷移
+
+### エンティティ: FirstMessageState (グラフ状態)
+
+```python
+class FirstMessageState(TypedDict, total=False):
+    acid: str                    # アカウントID
+    user_attributes: dict        # ユーザー属性データ
+    longterm_memory: dict        # 過去の会話記録
+    prompt: str                  # LLM用プロンプト
+    messages: list[dict]         # 生成メッセージ
+    error: str                   # エラーメッセージ
+    is_success: bool             # 成功フラグ
+```
+
+### ER図
+
+```mermaid
+erDiagram
+    FIRST_MESSAGE {
+        string acid PK "アカウントID"
+        string message_id SK "メッセージUUID"
+        string message "メッセージ本文"
+        string source "生成元 (llm/preset)"
+        int status "状態 (0/1/2)"
+        string category "カテゴリ"
+        bool realtime "リアルタイム性"
+        string created_at "作成日時"
+    }
+```
+
+## コンポーネント設計
+
+### Router: first_message.py (GET /messages)
+
+**責務**:
+- 在庫からメッセージを最大3件返却
+- 在庫不足時は即時生成
+- バックグラウンドで在庫補充をトリガー
+
+**インターフェース**:
+```python
+@router.get("/messages")
+def get_messages(
+    background_tasks: BackgroundTasks,
+    acid: str = Depends(validate_acid)
+) -> dict[str, object]:
+    """在庫からメッセージを返却。不足時は生成・補充。"""
+```
+
+### Router: first_message_generate.py (POST /messages)
+
+**責務**:
+- 同期的にメッセージを5件生成
+- realtime/non-realtime 各カテゴリの上限まで保存
+
+**インターフェース**:
+```python
+@router.post("/messages")
+def generate_messages(
+    acid: str = Depends(validate_acid)
+) -> dict[str, object]:
+    """メッセージを生成し、在庫に保存。"""
+```
+
+### Router: first_message_state.py (PUT /messages)
+
+**責務**:
+- メッセージのステータスを 1(表示済) → 2(選択済) に更新
+
+**インターフェース**:
+```python
+class UpdateStatusRequest(BaseModel):
+    acid: str
+    message_id: str
+
+@router.put("/messages")
+def update_status(request: UpdateStatusRequest) -> dict[str, str]:
+    """メッセージステータスを更新。"""
+```
+
+### Service: graph.py (LangGraphワークフロー)
+
+**責務**:
+- 10ノードの処理フローを定義・実行
+- 並列データ取得、条件分岐、フォールバック制御
+
+**依存関係**:
+- `services/nodes/*` の各ノード関数
+- `services/llm_client.py`（LLM呼び出し）
+- `services/guardrail.py`（コンテンツフィルタリング）
+
+### Infrastructure: factory.py
+
+**責務**:
+- Settings のモックフラグに基づきクライアント実装を切り替え
+
+**インターフェース**:
+```python
+def get_user_attributes_client() -> UserAttributesClientInterface: ...
+def get_longterm_memory_client() -> LongtermMemoryClientInterface: ...
+```
+
+## ユースケース図
+
+### ユースケース1: メッセージ取得 (GET /messages)
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Router
+    participant DB as DynamoDB
+    participant Service as LangGraph
+    participant LLM as Gemini API
+
+    Client->>Router: GET /messages?acid=xxx
+    Router->>DB: count_inventory(acid)
+
+    alt 在庫 >= 3件
+        DB-->>Router: items
+        Router->>DB: update_message_status(1)
+        Router-->>Client: {messages: [...]}
+        Router->>Service: [バックグラウンド] 在庫補充
+    else 在庫 < 3件
+        Router->>Service: make_first_message_json(acid)
+        Service->>LLM: generate_messages(prompt)
+        LLM-->>Service: JSONL response
+        Service-->>Router: messages
+        Router->>DB: save_messages(acid, messages)
+        Router-->>Client: {messages: [...]}
+    end
+```
+
+**フロー説明**:
+1. クライアントがacidを指定してGETリクエスト送信
+2. DynamoDBから在庫を確認
+3. 在庫が十分なら既存メッセージを返却（ステータスを1に更新）
+4. 在庫不足なら即時生成して返却
+5. バックグラウンドで在庫補充を実行
+
+### ユースケース2: メッセージ生成 (POST /messages)
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Router
+    participant Service as LangGraph
+    participant Infra as Infra Layer
+    participant LLM as Gemini API
+    participant DB as DynamoDB
+
+    Client->>Router: POST /messages?acid=xxx
+    Router->>DB: count_inventory(acid)
+
+    alt 在庫満杯
+        Router-->>Client: {skipped: true}
+    else 在庫余裕あり
+        Router->>Service: make_first_message_json(acid)
+        Service->>Infra: fetch_user_attributes(acid)
+        Service->>Infra: fetch_longterm_memory(acid)
+        Infra-->>Service: attributes, memories
+        Service->>Service: parse_for_prompt
+        Service->>LLM: generate_messages(prompt)
+        LLM-->>Service: JSONL (5件)
+        Service->>Service: evaluate + guardrails
+        Service-->>Router: messages
+        Router->>DB: save_messages(acid, messages)
+        Router-->>Client: {messages: [...], saved_count: N}
+    end
+```
+
+### ユースケース3: ステータス更新 (PUT /messages)
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Router
+    participant DB as DynamoDB
+
+    Client->>Router: PUT /messages {acid, message_id}
+    Router->>DB: get_messages_by_acid(acid, status=[1])
+    DB-->>Router: items
+
+    alt メッセージ存在
+        Router->>DB: update_message_status(acid, message_id, 2)
+        Router-->>Client: {message: "status updated"}
+    else メッセージ不在
+        Router-->>Client: 404 Not Found
+    end
+```
+
+## API設計
+
+### GET /api/v1/first-message/messages
+
+```
+GET /api/v1/first-message/messages?acid={acid}
+```
+
+**リクエスト**:
+- Query: `acid` (String, 必須, 英数字1-64文字)
+
+**レスポンス** (200 OK):
+```json
+{
+  "messages": [
+    {
+      "acid": "user123",
+      "message_id": "550e8400-e29b-41d4-a716-446655440000",
+      "message": "こんにちは！趣味は何ですか？",
+      "source": "llm",
+      "status": 1,
+      "category": "趣味",
+      "realtime": false,
+      "created_at": "2026-03-20T12:34:56.789012+00:00"
+    }
+  ]
+}
+```
+
+**エラーレスポンス**:
+- 422 Unprocessable Entity: acidのバリデーション失敗
+
+### POST /api/v1/first-message/messages
+
+```
+POST /api/v1/first-message/messages?acid={acid}
+```
+
+**リクエスト**:
+- Query: `acid` (String, 必須, 英数字1-64文字)
+
+**レスポンス** (200 OK):
+```json
+{
+  "messages": [
+    {
+      "message": "こんにちは！趣味は何ですか？",
+      "realtime": false,
+      "category": "趣味"
+    }
+  ],
+  "skipped": false,
+  "saved_count": 5
+}
+```
+
+**エラーレスポンス**:
+- 422 Unprocessable Entity: acidのバリデーション失敗
+
+### PUT /api/v1/first-message/messages
+
+```
+PUT /api/v1/first-message/messages
+```
+
+**リクエスト**:
+```json
+{
+  "acid": "user123",
+  "message_id": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+**レスポンス** (200 OK):
+```json
+{
+  "message": "status updated",
+  "acid": "user123",
+  "message_id": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+**エラーレスポンス**:
+- 404 Not Found: status=1のメッセージが見つからない
+- 422 Unprocessable Entity: acidのバリデーション失敗
+- 500 Internal Server Error: データベースエラー
+
+## アルゴリズム設計
+
+### LLMメッセージ生成フロー
+
+**目的**: ユーザー属性と過去の会話記録を基にパーソナライズされたファーストメッセージを生成する。
+
+**計算ロジック**:
+
+#### ステップ1: データ取得（並列実行）
+- `fetch_user_attributes`: ユーザー属性（年齢、性別、居住地、趣味）を取得
+- `fetch_longterm_memory`: 過去の会話記録（トピック・内容のペア）を取得
+- 取得失敗時はデフォルト値を使用
+
+#### ステップ2: プロンプト構築
+- ユーザー属性と会話記録を自然言語プロンプトに変換
+- LLMへの指示（100文字以内、質問形式、JSONL出力）を付与
+
+#### ステップ3: LLM呼び出し
+- Gemini 2.5 Flash にプロンプトを送信（temperature=0.8）
+- JSONL形式で5件のメッセージを生成
+
+#### ステップ4: 結果評価・フィルタリング
+- パース成功かつ有効メッセージがあれば `is_success=True`
+- ガードレール適用: NGワード除去、文字数制限チェック
+- 全メッセージ不合格の場合はプリセットにフォールバック
+
+#### ステップ5: メタデータ付与
+- `message_id` (UUID)、`source`、`status=0` を各メッセージに付与
+
+### 在庫管理アルゴリズム
+
+**目的**: realtime/non-realtime メッセージの在庫バランスを維持する。
+
+**ロジック**:
+- 各カテゴリの在庫上限: `INVENTORY_LIMIT = 6`
+- 生成メッセージをrealtime/non-realtimeに分類
+- 各カテゴリの残り容量分のみ保存
+- 在庫不足（< RETURN_COUNT or < INVENTORY_LIMIT）でバックグラウンド補充
+
+## エラーハンドリング
+
+### エラーの分類
+
+| エラー種別 | 処理 | ユーザーへの表示 |
+|-----------|------|-----------------|
+| acid バリデーション失敗 | HTTPException(422) | バリデーションエラーメッセージ |
+| LLM呼び出し失敗 | フォールバック（プリセット使用） | 正常レスポンス（プリセットメッセージ） |
+| 外部データ取得失敗 | デフォルト値を使用して続行 | 正常レスポンス |
+| 全メッセージがガードレール不合格 | プリセットにフォールバック | 正常レスポンス（プリセットメッセージ） |
+| メッセージ未検出 (PUT) | HTTPException(404) | "Message not found" |
+| DynamoDB障害 | HTTPException(500) | "Internal Server Error" |
+
+## パフォーマンス最適化
+
+- **並列データ取得**: LangGraphのファンアウトにより `fetch_user_attributes` と `fetch_longterm_memory` を同時実行
+- **バックグラウンド生成**: FastAPI BackgroundTasks で在庫補充をリクエスト応答後に実行
+- **在庫プリフェッチ**: GET時に在庫を事前チェックし、十分なら即座にDB読み取りのみで応答
+
+## セキュリティ考慮事項
+
+- **入力バリデーション**: acid は正規表現で厳密にチェック
+- **コンテンツフィルタリング**: NGワードリストによるメッセージ除去
+- **APIキー保護**: 環境変数管理、.env はGit管理外
+- **文字数制限**: メッセージ長 MAX_MESSAGE_LENGTH=100 でバッファオーバーフロー防止
+
+## テスト戦略
+
+### ユニットテスト
+- 各ノード関数の入出力テスト
+- ガードレールロジック（NGワード検出、文字数チェック）
+- LLMレスポンスのJSONLパース
+- 条件分岐ルーティング
+
+### 統合テスト
+- LangGraphワークフロー全体の正常系実行
+- LLM失敗時のプリセットフォールバック
+- エラーパス（fail_node経由）
+
+### API テスト
+- 各エンドポイントのリクエスト/レスポンス検証
+- バリデーションエラー検証
+- DynamoDB操作（moto利用）

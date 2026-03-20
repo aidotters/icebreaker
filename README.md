@@ -1,0 +1,105 @@
+# FirstMessages
+
+マッチングアプリ向けファーストメッセージ生成 API（リファクタリング前の状態を再現）。
+
+## セットアップ
+
+### 前提条件
+
+- Python 3.13+
+- [uv](https://docs.astral.sh/uv/)
+
+### インストール
+
+```bash
+uv sync
+```
+
+### 環境変数
+
+`.env.example` をコピーして `.env` を作成し、値を設定してください。
+
+```bash
+cp .env.example .env
+```
+
+| 変数名 | 説明 | デフォルト |
+|--------|------|-----------|
+| `GOOGLE_API_KEY` | Gemini API キー | （必須） |
+| `USE_MOCK_LONGTERM_MEMORY` | 長期記憶モック使用 | `true` |
+| `USE_MOCK_USER_ATTRIBUTES` | ユーザー属性モック使用 | `true` |
+| `AWS_DEFAULT_REGION` | AWS リージョン | `ap-northeast-1` |
+| `AWS_ACCESS_KEY_ID` | AWS アクセスキーID | `testing` |
+| `AWS_SECRET_ACCESS_KEY` | AWS シークレットアクセスキー | `testing` |
+| `DYNAMODB_TABLE_NAME` | DynamoDB テーブル名 | `first_messages` |
+| `DYNAMODB_ENDPOINT_URL` | DynamoDB エンドポイントURL | （空欄で AWS 実サービス） |
+
+## 実行
+
+```bash
+uv run python main.py
+```
+
+サーバーが `http://localhost:8000` で起動します。
+
+## API エンドポイント
+
+### POST `/api/v1/first-message/messages?acid={acid}`
+
+5件のファーストメッセージを生成し DynamoDB に保存します。
+
+### GET `/api/v1/first-message/messages?acid={acid}`
+
+在庫から最大3件のメッセージを返却します。在庫不足時は自動生成します。
+
+### PUT `/api/v1/first-message/messages`
+
+メッセージのステータスを更新します（1:表示中 → 2:選択済み）。
+
+```json
+{"acid": "user123", "message_id": "xxx-xxx"}
+```
+
+## Docker 開発環境
+
+Docker Compose を使って API・DynamoDB Local・DynamoDB Admin を一括起動できます。
+
+### 前提条件
+
+- Docker / Docker Compose
+
+### 起動
+
+```bash
+cp .env.example .env
+docker compose up
+```
+
+| サービス | URL |
+|----------|-----|
+| API | http://localhost:8000 |
+| DynamoDB Local | http://localhost:8001 |
+| DynamoDB Admin (GUI) | http://localhost:8002 |
+
+- `first_messages` テーブルは起動時に自動作成されます
+- `src/` 配下のコード変更は uvicorn のホットリロードで自動反映されます
+
+### 停止
+
+```bash
+docker compose down
+```
+
+## テスト
+
+```bash
+uv run pytest tests/ -v
+```
+
+## リント・型チェック
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src/
+```
