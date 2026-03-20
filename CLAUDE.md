@@ -55,8 +55,10 @@ uv run mypy .
 ### Data Flow
 1. `router/` がHTTPリクエストを受信
 2. `services/graph.py` がグラフベースの処理フローを実行
-3. 各 `nodes/` がデータ取得・LLM呼び出し・ガードレール適用などを実行
+3. 各 `nodes/` がデータ取得・LLM呼び出し・ガードレール適用・リトライ判定などを実行
+   - ガードレール通過後、有効メッセージが `RETURN_COUNT` 未満の場合は `next_round` → `make_first_messages_all` のループで再生成（最大 `MAX_RETRY_COUNT` 回）
 4. `infra/` が外部サービス（長期記憶、ユーザー属性）と通信
+5. `db/dynamo.py` がメッセージ保存時にTTL・expire_atを付与し、取得時に期限切れレコードをフィルタ
 
 ### Configuration
 - 環境変数: `.env` (`.env.example` を参照)

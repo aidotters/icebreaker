@@ -52,7 +52,7 @@
 ```
 
 #### Router レイヤー (`src/api/v1/router/`)
-- **責務**: HTTPリクエストの受付、パラメータバリデーション、レスポンス返却
+- **責務**: HTTPリクエストの受付、ヘッダー・パラメータバリデーション、レスポンス返却
 - **許可される操作**: Service レイヤーの呼び出し、Data レイヤーへのアクセス（在庫管理）
 - **禁止される操作**: LLM直接呼び出し、外部サービスへの直接通信
 
@@ -106,7 +106,9 @@ graph TD
     ELR -->|is_success=true| AG[apply_guardrails]
     ELR -->|error| FN[fail_node]
     ELR -->|fallback| LP[load_preset]
-    AG --> CN[close_node]
+    AG -->|accumulated >= RETURN_COUNT or retry >= MAX_RETRY_COUNT| CN[close_node]
+    AG -->|accumulated < RETURN_COUNT and retry < MAX_RETRY_COUNT| NR[next_round]
+    NR --> MFA
     LP --> CN
     CN --> End(("__end__"))
     FN --> End
@@ -140,6 +142,8 @@ graph TD
 | category | String | カテゴリ名 |
 | realtime | Boolean | リアルタイム性フラグ |
 | created_at | String | 作成日時（ISO 8601） |
+| ttl | Number | DynamoDB TTL用Unixタイムスタンプ（realtime: +2時間, non-realtime: +7日） |
+| expire_at | String | 有効期限（ISO 8601）。GET時にアプリ側でフィルタに使用 |
 
 ## パフォーマンス要件
 
@@ -158,6 +162,7 @@ graph TD
 | DynamoDB 在庫上限 | realtime: 6件, non-realtime: 6件 | INVENTORY_LIMIT定数で制御 |
 | LLM生成数 | 5件/リクエスト | GENERATION_COUNT定数で制御 |
 | 返却メッセージ数 | 3件/リクエスト | RETURN_COUNT定数で制御 |
+| リトライ上限 | 最大2回 | MAX_RETRY_COUNT定数で制御。最悪ケースでLLM呼び出し3回（初回+リトライ2回） |
 
 ## セキュリティアーキテクチャ
 
@@ -169,7 +174,7 @@ graph TD
 
 ### 入力検証
 
-- **acid バリデーション**: 正規表現 `^[a-zA-Z0-9]{1,64}$` で英数字1〜64文字に制限
+- **acid バリデーション**: `X-Account-Id` HTTPヘッダーから取得し、正規表現 `^[a-zA-Z0-9]{1,64}$` で英数字1〜64文字に制限
 - **メッセージ内容フィルタリング**: NGワードリスト + 文字数制限（100文字）によるガードレール
 - **エラーハンドリング**: FastAPI の `HTTPException` による安全なエラーレスポンス
 

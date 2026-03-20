@@ -7,3 +7,7 @@ CATEGORIES = ["健康", "スポーツ", "音楽", "天気", "料理", "旅行", 
 NG_WORDS = ["死", "殺", "暴力", "差別", "犯罪"]
 
 MAX_MESSAGE_LENGTH = 100
+MAX_RETRY_COUNT = 2
+
+REALTIME_TTL_SECONDS = 7200
+NON_REALTIME_TTL_SECONDS = 604800

@@ -3,7 +3,7 @@ from langgraph.graph import END, START, StateGraph
 from src.api.v1.services.state import FirstMessageState
 from src.api.v1.services.nodes.apply_guardrails import apply_guardrails
 from src.api.v1.services.nodes.close_node import close_node
-from src.api.v1.services.nodes.decide_next_node import decide_after_llm_eval
+from src.api.v1.services.nodes.decide_next_node import decide_after_guardrails, decide_after_llm_eval
 from src.api.v1.services.nodes.evaluate_fetch_results import evaluate_fetch_results
 from src.api.v1.services.nodes.evaluate_llm_results import evaluate_llm_results
 from src.api.v1.services.nodes.fail_node import fail_node
@@ -11,6 +11,7 @@ from src.api.v1.services.nodes.fetch_longterm_memory import fetch_longterm_memor
 from src.api.v1.services.nodes.fetch_user_attributes import fetch_user_attributes
 from src.api.v1.services.nodes.load_preset_first_messages import load_preset_first_messages
 from src.api.v1.services.nodes.make_first_messages_all import make_first_messages_all
+from src.api.v1.services.nodes.next_round import next_round
 from src.api.v1.services.nodes.parse_for_prompt import parse_for_prompt
 
 
@@ -26,6 +27,7 @@ def build_graph() -> StateGraph:
     graph.add_node("apply_guardrails", apply_guardrails)
     graph.add_node("load_preset", load_preset_first_messages)
     graph.add_node("close_node", close_node)
+    graph.add_node("next_round", next_round)
     graph.add_node("fail_node", fail_node)
 
     # 並列実行: START から fetch_user_attributes と fetch_longterm_memory へファンアウト
@@ -50,7 +52,15 @@ def build_graph() -> StateGraph:
         },
     )
 
-    graph.add_edge("apply_guardrails", "close_node")
+    graph.add_conditional_edges(
+        "apply_guardrails",
+        decide_after_guardrails,
+        {
+            "close_node": "close_node",
+            "next_round": "next_round",
+        },
+    )
+    graph.add_edge("next_round", "make_first_messages_all")
     graph.add_edge("load_preset", "close_node")
     graph.add_edge("close_node", END)
     graph.add_edge("fail_node", END)

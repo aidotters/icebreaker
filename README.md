@@ -44,20 +44,39 @@ uv run python main.py
 
 ## API エンドポイント
 
-### POST `/api/v1/first-message/messages?acid={acid}`
+### POST `/api/v1/first-message/messages`
 
 5件のファーストメッセージを生成し DynamoDB に保存します。
 
-### GET `/api/v1/first-message/messages?acid={acid}`
+- Header: `X-Account-Id: {acid}`
+
+```bash
+curl -X POST http://localhost:8000/api/v1/first-message/messages \
+  -H "X-Account-Id: testuser001"
+```
+
+### GET `/api/v1/first-message/messages`
 
 在庫から最大3件のメッセージを返却します。在庫不足時は自動生成します。
+
+- Header: `X-Account-Id: {acid}`
+
+```bash
+curl -X GET http://localhost:8000/api/v1/first-message/messages \
+  -H "X-Account-Id: testuser001"
+```
 
 ### PUT `/api/v1/first-message/messages`
 
 メッセージのステータスを更新します（1:表示中 → 2:選択済み）。
 
-```json
-{"acid": "user123", "message_id": "xxx-xxx"}
+- Header: `X-Account-Id: {acid}`
+
+```bash
+curl -X PUT http://localhost:8000/api/v1/first-message/messages \
+  -H "X-Account-Id: testuser001" \
+  -H "Content-Type: application/json" \
+  -d '{"message_id": "xxx-xxx"}'
 ```
 
 ## Docker 開発環境

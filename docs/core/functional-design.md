@@ -47,6 +47,8 @@ graph TB
     "category": str,           # カテゴリ名
     "realtime": bool,          # リアルタイム性フラグ
     "created_at": str,         # 作成日時 (ISO 8601)
+    "ttl": int,                # DynamoDB TTL用Unixタイムスタンプ (realtime: +2時間, non-realtime: +7日)
+    "expire_at": str,          # 有効期限 (ISO 8601)。GET時にアプリ側でフィルタに使用
 }
 ```
 
@@ -63,7 +65,9 @@ class FirstMessageState(TypedDict, total=False):
     user_attributes: dict        # ユーザー属性データ
     longterm_memory: dict        # 過去の会話記録
     prompt: str                  # LLM用プロンプト
-    messages: list[dict]         # 生成メッセージ
+    messages: list[dict]         # 生成メッセージ（現ラウンドの一時データ）
+    accumulated_messages: list[dict]  # ラウンド間の累積メッセージ
+    retry_count: int             # リトライ回数
     error: str                   # エラーメッセージ
     is_success: bool             # 成功フラグ
 ```
@@ -81,6 +85,8 @@ erDiagram
         string category "カテゴリ"
         bool realtime "リアルタイム性"
         string created_at "作成日時"
+        int ttl "DynamoDB TTL (Unixタイムスタンプ)"
+        string expire_at "有効期限 (ISO 8601)"
     }
 ```
 
@@ -126,18 +132,17 @@ def generate_messages(
 **インターフェース**:
 ```python
 class UpdateStatusRequest(BaseModel):
-    acid: str
     message_id: str
 
 @router.put("/messages")
-def update_status(request: UpdateStatusRequest) -> dict[str, str]:
+def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_acid)) -> dict[str, str]:
     """メッセージステータスを更新。"""
 ```
 
 ### Service: graph.py (LangGraphワークフロー)
 
 **責務**:
-- 10ノードの処理フローを定義・実行
+- 11ノードの処理フローを定義・実行（next_roundノードによるリトライループを含む）
 - 並列データ取得、条件分岐、フォールバック制御
 
 **依存関係**:
@@ -168,7 +173,7 @@ sequenceDiagram
     participant Service as LangGraph
     participant LLM as Gemini API
 
-    Client->>Router: GET /messages?acid=xxx
+    Client->>Router: GET /messages (X-Account-Id: xxx)
     Router->>DB: count_inventory(acid)
 
     alt 在庫 >= 3件
@@ -187,7 +192,7 @@ sequenceDiagram
 ```
 
 **フロー説明**:
-1. クライアントがacidを指定してGETリクエスト送信
+1. クライアントが `X-Account-Id` ヘッダーにacidを指定してGETリクエスト送信
 2. DynamoDBから在庫を確認
 3. 在庫が十分なら既存メッセージを返却（ステータスを1に更新）
 4. 在庫不足なら即時生成して返却
@@ -204,7 +209,7 @@ sequenceDiagram
     participant LLM as Gemini API
     participant DB as DynamoDB
 
-    Client->>Router: POST /messages?acid=xxx
+    Client->>Router: POST /messages (X-Account-Id: xxx)
     Router->>DB: count_inventory(acid)
 
     alt 在庫満杯
@@ -232,7 +237,7 @@ sequenceDiagram
     participant Router
     participant DB as DynamoDB
 
-    Client->>Router: PUT /messages {acid, message_id}
+    Client->>Router: PUT /messages {message_id} (X-Account-Id: xxx)
     Router->>DB: get_messages_by_acid(acid, status=[1])
     DB-->>Router: items
 
@@ -249,11 +254,11 @@ sequenceDiagram
 ### GET /api/v1/first-message/messages
 
 ```
-GET /api/v1/first-message/messages?acid={acid}
+GET /api/v1/first-message/messages
 ```
 
 **リクエスト**:
-- Query: `acid` (String, 必須, 英数字1-64文字)
+- Header: `X-Account-Id` (String, 必須, 英数字1-64文字)
 
 **レスポンス** (200 OK):
 ```json
@@ -279,11 +284,11 @@ GET /api/v1/first-message/messages?acid={acid}
 ### POST /api/v1/first-message/messages
 
 ```
-POST /api/v1/first-message/messages?acid={acid}
+POST /api/v1/first-message/messages
 ```
 
 **リクエスト**:
-- Query: `acid` (String, 必須, 英数字1-64文字)
+- Header: `X-Account-Id` (String, 必須, 英数字1-64文字)
 
 **レスポンス** (200 OK):
 ```json
@@ -310,9 +315,10 @@ PUT /api/v1/first-message/messages
 ```
 
 **リクエスト**:
+- Header: `X-Account-Id` (String, 必須, 英数字1-64文字)
+- Body:
 ```json
 {
-  "acid": "user123",
   "message_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
@@ -357,7 +363,13 @@ PUT /api/v1/first-message/messages
 - ガードレール適用: NGワード除去、文字数制限チェック
 - 全メッセージ不合格の場合はプリセットにフォールバック
 
+#### ステップ4.5: リトライ判定
+- ガードレール通過後、累積メッセージ数（`accumulated_messages` + `messages`）が `RETURN_COUNT`（3件）未満かつリトライ回数が `MAX_RETRY_COUNT`（2回）未満の場合、`next_round` ノードで現ラウンドのメッセージを累積し、ステップ3に戻って再生成
+- 条件を満たした場合またはリトライ上限到達時は `close_node` へ進む
+- リトライ上限到達時は取得できた分だけ返却（エラーにしない）
+
 #### ステップ5: メタデータ付与
+- `accumulated_messages` + `messages` を統合
 - `message_id` (UUID)、`source`、`status=0` を各メッセージに付与
 
 ### 在庫管理アルゴリズム
@@ -369,6 +381,22 @@ PUT /api/v1/first-message/messages
 - 生成メッセージをrealtime/non-realtimeに分類
 - 各カテゴリの残り容量分のみ保存
 - 在庫不足（< RETURN_COUNT or < INVENTORY_LIMIT）でバックグラウンド補充
+
+### TTL・有効期限管理
+
+**目的**: 古いメッセージを自動的に無効化し、鮮度の高いメッセージのみを返却する。
+
+**保存時の有効期限付与** (`save_messages`):
+- `realtime=True`: 作成時刻 + 2時間 (`REALTIME_TTL_SECONDS = 7200`)
+- `realtime=False`: 作成時刻 + 7日 (`NON_REALTIME_TTL_SECONDS = 604800`)
+- `ttl`: Unixタイムスタンプ（DynamoDB TTL属性用）
+- `expire_at`: ISO 8601形式（アプリ側フィルタ用）
+
+**取得時のフィルタリング** (`get_messages_by_acid`):
+- `expire_at` が現在時刻より過去のレコードを除外
+- `expire_at` が存在しない既存レコード（マイグレーション前）は有効として扱う
+- `expire_at` のパースエラー時は安全側に倒し、有効として扱う
+- DynamoDB TTLの自動削除（最大48時間遅延）とアプリ側フィルタの二重防御
 
 ## エラーハンドリング
 

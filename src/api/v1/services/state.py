@@ -7,5 +7,7 @@ class FirstMessageState(TypedDict, total=False):
     longterm_memory: dict
     prompt: str
     messages: list[dict]
+    accumulated_messages: list[dict]
+    retry_count: int
     error: str
     is_success: bool

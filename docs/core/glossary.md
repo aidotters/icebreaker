@@ -58,6 +58,20 @@
 
 **英語表記**: Guardrail
 
+### TTL (Time To Live)
+
+**定義**: レコードの有効期限を制御する仕組み。
+
+**説明**: DynamoDB TTL属性（`ttl`: Unixタイムスタンプ）による自動削除と、アプリ側フィルタ（`expire_at`: ISO 8601）による即時除外の二重防御で実装。DynamoDB TTLの自動削除は最大48時間の遅延があるため、アプリ側フィルタで即座に無効化する。
+
+**有効期限ルール**:
+- `realtime=True`: 作成時刻 + 2時間（`REALTIME_TTL_SECONDS = 7200`）
+- `realtime=False`: 作成時刻 + 7日（`NON_REALTIME_TTL_SECONDS = 604800`）
+
+**関連用語**: リアルタイム性、メッセージ在庫
+
+**英語表記**: Time To Live
+
 ## 技術用語
 
 ### LangGraph
@@ -108,7 +122,7 @@
 
 **意味**: ユーザーアカウントの一意識別子
 
-**本プロジェクトでの使用**: 全 API エンドポイントで必須パラメータ。DynamoDB の HASH キー。英数字1〜64文字。
+**本プロジェクトでの使用**: 全 API エンドポイントで `X-Account-Id` HTTPヘッダーとして必須。DynamoDB の HASH キー。英数字1〜64文字。
 
 ### JSONL
 
@@ -154,7 +168,7 @@ Infra (内側/外部サービス)
 
 **定義**: LangGraph における状態管理グラフ。ノード（処理）とエッジ（遷移）で構成される。
 
-**本プロジェクトでの適用**: `graph.py` で10ノードを定義。並列実行（ファンアウト）、条件分岐、フォールバックを宣言的に表現。
+**本プロジェクトでの適用**: `graph.py` で11ノードを定義。並列実行（ファンアウト）、条件分岐、フォールバック、リトライループを宣言的に表現。
 
 ## ステータス・状態
 
@@ -190,6 +204,8 @@ stateDiagram-v2
 - `category`: カテゴリ名
 - `realtime`: リアルタイム性フラグ
 - `created_at`: 作成日時
+- `ttl`: DynamoDB TTL用Unixタイムスタンプ
+- `expire_at`: 有効期限（ISO 8601）
 
 ### FirstMessageState
 
@@ -200,7 +216,9 @@ stateDiagram-v2
 - `user_attributes`: ユーザー属性
 - `longterm_memory`: 過去の会話記録
 - `prompt`: LLM用プロンプト
-- `messages`: 生成メッセージリスト
+- `messages`: 生成メッセージリスト（現ラウンドの一時データ）
+- `accumulated_messages`: ラウンド間の累積メッセージ
+- `retry_count`: リトライ回数
 - `is_success`: 成功フラグ
 - `error`: エラーメッセージ
 
@@ -214,3 +232,6 @@ stateDiagram-v2
 | MAX_MESSAGE_LENGTH | 100 | メッセージの最大文字数 |
 | NG_WORDS | ["死", "殺", "暴力", "差別", "犯罪"] | フィルタリング対象ワード |
 | CATEGORIES | ["健康", "スポーツ", "音楽", "天気", "料理", "旅行", "映画", "趣味"] | メッセージカテゴリ一覧 |
+| REALTIME_TTL_SECONDS | 7200 | realtime=Trueメッセージの有効期間（2時間） |
+| MAX_RETRY_COUNT | 2 | ガードレール通過後のリトライ上限回数 |
+| NON_REALTIME_TTL_SECONDS | 604800 | realtime=Falseメッセージの有効期間（7日） |

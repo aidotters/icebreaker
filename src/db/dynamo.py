@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
 
 from src.api.v1.config import settings
+from src.api.v1.services.constants import NON_REALTIME_TTL_SECONDS, REALTIME_TTL_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +45,13 @@ def get_table(dynamodb: Any = None) -> Any:
 
 def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = None) -> None:
     table = get_table(dynamodb)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
     with table.batch_writer() as batch:
         for msg in messages:
+            is_realtime = msg.get("realtime", False)
+            ttl_seconds = REALTIME_TTL_SECONDS if is_realtime else NON_REALTIME_TTL_SECONDS
+            expire_datetime = now + timedelta(seconds=ttl_seconds)
             batch.put_item(
                 Item={
                     "acid": acid,
@@ -55,8 +60,10 @@ def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = Non
                     "source": msg.get("source", "llm"),
                     "status": msg.get("status", 0),
                     "category": msg.get("category", ""),
-                    "realtime": msg.get("realtime", False),
-                    "created_at": now,
+                    "realtime": is_realtime,
+                    "created_at": now_iso,
+                    "ttl": int(expire_datetime.timestamp()),
+                    "expire_at": expire_datetime.isoformat(),
                 }
             )
 
@@ -76,7 +83,21 @@ def get_messages_by_acid(
             kwargs["FilterExpression"] = filter_expr
     response = table.query(**kwargs)
     items: list[dict[str, Any]] = response.get("Items", [])
-    return items
+    now = datetime.now(timezone.utc)
+    filtered: list[dict[str, Any]] = []
+    for item in items:
+        expire_at_str = item.get("expire_at")
+        if expire_at_str is None:
+            filtered.append(item)
+            continue
+        try:
+            expire_at = datetime.fromisoformat(expire_at_str)
+            if expire_at > now:
+                filtered.append(item)
+        except (ValueError, TypeError):
+            logger.warning("Invalid expire_at value: %s", expire_at_str)
+            filtered.append(item)
+    return filtered
 
 
 def update_message_status(acid: str, message_id: str, new_status: int, dynamodb: Any = None) -> None:
