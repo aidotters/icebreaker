@@ -10,6 +10,7 @@ FirstMessages/
 │   │   ├── services/             # Service レイヤー（ビジネスロジック）
 │   │   │   └── nodes/            # LangGraph 処理ノード
 │   │   └── infra/                # Infrastructure レイヤー（外部サービス抽象）
+│   │       ├── llm/             # LLMクライアント（Gemini/Ollama切替）
 │   │       ├── longterm_memory/  # 長期記憶クライアント
 │   │       └── user_attributes/  # ユーザー属性クライアント
 │   └── db/                       # データベース層（DynamoDB操作）
@@ -58,7 +59,7 @@ FirstMessages/
 **配置ファイル**:
 - `state.py`: グラフの状態定義（`FirstMessageState` TypedDict）
 - `graph.py`: LangGraph StateGraph の構築・コンパイル
-- `llm_client.py`: Gemini API 呼び出しとレスポンスパース
+- `llm_client.py`: SYSTEM_PROMPT定義とJSONLレスポンスパース
 - `guardrail.py`: コンテンツフィルタリングロジック
 - `common.py`: 共通ユーティリティ（UUID生成等）
 - `constants.py`: 定数定義（GENERATION_COUNT, RETURN_COUNT, NG_WORDS等）
@@ -82,7 +83,7 @@ FirstMessages/
 - `parse_for_prompt.py`: プロンプト構築ノード
 - `make_first_messages_all.py`: LLM呼び出しによるメッセージ生成ノード
 - `evaluate_llm_results.py`: LLM結果の評価ノード
-- `decide_next_node.py`: 条件分岐ルーティングノード
+- `decide_next_node.py`: 条件分岐ルーティング関数（`decide_after_llm_eval`, `decide_after_guardrails`）を提供するモジュール（グラフノードではない）
 - `apply_guardrails.py`: ガードレール適用ノード
 - `load_preset_first_messages.py`: プリセットメッセージ読み込みノード
 - `close_node.py`: 終了処理ノード（メタデータ付与）
@@ -101,12 +102,11 @@ FirstMessages/
 **役割**: 外部サービスとの通信抽象化
 
 **配置ファイル**:
-- `factory.py`: クライアント実装のファクトリ（モック/本番切替）
+- `factory.py`: クライアント実装のファクトリ（モック/本番切替、LLMプロバイダ切替）
 
-各サブディレクトリ (`longterm_memory/`, `user_attributes/`) は以下の3ファイル構成:
-- `*_client_interface.py`: ABC によるインターフェース定義
-- `*_client_impl.py`: 本番実装（現在は NotImplementedError）
-- `*_client_mock.py`: テスト・開発用モック実装
+各サブディレクトリは以下のファイル構成:
+- `longterm_memory/`, `user_attributes/`: `*_client_interface.py`（ABC定義）/ `*_client_impl.py`（本番実装）/ `*_client_mock.py`（モック実装）
+- `llm/`: `llm_client_interface.py`（ABC定義）/ `llm_client_gemini.py`（Gemini実装）/ `llm_client_ollama.py`（Ollama実装）
 
 **命名規則**:
 - サービス名のディレクトリ: snake_case
@@ -145,7 +145,9 @@ tests/
 ├── test_graph.py            # ノード・グラフ統合テスト
 ├── test_api.py              # APIエンドポイントテスト
 ├── test_dynamo.py           # DynamoDB操作テスト
-└── test_init_dynamodb.py    # DynamoDB初期化テスト
+├── test_init_dynamodb.py    # DynamoDB初期化テスト
+├── test_llm_client.py       # LLMクライアント・ファクトリテスト
+└── test_next_round_retry.py # リトライフロー統合テスト
 ```
 
 **命名規則**:

@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -172,16 +172,18 @@ class TestGraphIntegration:
         ]
         mock_response = self._make_jsonl(msgs)
 
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.return_value = mock_response
         with patch(
-            "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-            return_value=mock_response,
-        ) as mock_gen:
+            "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+            return_value=mock_llm,
+        ):
             from src.api.v1.services.graph import build_graph
 
             graph = build_graph().compile()
             result = graph.invoke({"acid": "testuser"})
 
-            assert mock_gen.call_count == 1
+            assert mock_llm.generate_messages.call_count == 1
             assert len(result["messages"]) >= RETURN_COUNT
 
     def test_retry_then_enough_messages(self, _mock_infra):
@@ -202,10 +204,12 @@ class TestGraphIntegration:
                 return self._make_jsonl(first_round)
             return self._make_jsonl(second_round)
 
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.side_effect = mock_generate
         with (
             patch(
-                "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-                side_effect=mock_generate,
+                "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+                return_value=mock_llm,
             ),
             patch(
                 "src.api.v1.services.guardrail.check_message",
@@ -224,11 +228,13 @@ class TestGraphIntegration:
         """最大リトライ回数到達: 上限で停止し取得分を返却"""
         one_msg = [{"message": "single", "realtime": False, "category": "趣味"}]
 
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.return_value = self._make_jsonl(one_msg)
         with (
             patch(
-                "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-                return_value=self._make_jsonl(one_msg),
-            ) as mock_gen,
+                "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+                return_value=mock_llm,
+            ),
             patch(
                 "src.api.v1.services.guardrail.check_message",
                 return_value=False,
@@ -240,7 +246,7 @@ class TestGraphIntegration:
             result = graph.invoke({"acid": "testuser"})
 
             # 初回 + MAX_RETRY_COUNT 回のリトライ（ガードレールで全除外されるため累積0）
-            assert mock_gen.call_count == 1 + MAX_RETRY_COUNT
+            assert mock_llm.generate_messages.call_count == 1 + MAX_RETRY_COUNT
             assert len(result["messages"]) == 0
 
     def test_llm_error_during_retry_preserves_accumulated(self, _mock_infra):
@@ -264,10 +270,12 @@ class TestGraphIntegration:
                 raise RuntimeError("LLM API error")
             return self._make_jsonl(third_round)
 
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.side_effect = mock_generate
         with (
             patch(
-                "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-                side_effect=mock_generate,
+                "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+                return_value=mock_llm,
             ),
             patch(
                 "src.api.v1.services.guardrail.check_message",

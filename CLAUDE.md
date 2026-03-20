@@ -35,12 +35,13 @@ uv run mypy .
   - `services/`: ビジネスロジック層
     - `state.py`: グラフの状態定義（`FirstMessageState`）
     - `graph.py`: LangGraph StateGraph の構築・コンパイル
-    - `llm_client.py`: Gemini API 呼び出し
+    - `llm_client.py`: SYSTEM_PROMPT定義・JSONLレスポンスパース（LLM呼び出しは`infra/llm/`に移行済み）
     - `guardrail.py`: コンテンツフィルタリング
     - `common.py`: 共通ユーティリティ
     - `constants.py`: 定数定義
     - `nodes/`: グラフベースの処理ノード
   - `infra/`: インフラストラクチャ層（外部クライアント）
+    - `llm/`: LLMクライアント（Ollama/Gemma3 or Gemini切替、`LLM_PROVIDER` 環境変数で制御、デフォルト: `ollama`）
     - `longterm_memory/`: 長期記憶クライアント
     - `user_attributes/`: ユーザー属性クライアント
 - `src/db/`: データベース層（DynamoDB）
@@ -57,7 +58,7 @@ uv run mypy .
 2. `services/graph.py` がグラフベースの処理フローを実行
 3. 各 `nodes/` がデータ取得・LLM呼び出し・ガードレール適用・リトライ判定などを実行
    - ガードレール通過後、有効メッセージが `RETURN_COUNT` 未満の場合は `next_round` → `make_first_messages_all` のループで再生成（最大 `MAX_RETRY_COUNT` 回）
-4. `infra/` が外部サービス（長期記憶、ユーザー属性）と通信
+4. `infra/` が外部サービス（LLM、長期記憶、ユーザー属性）と通信
 5. `db/dynamo.py` がメッセージ保存時にTTL・expire_atを付与し、取得時に期限切れレコードをフィルタ
 
 ### Configuration

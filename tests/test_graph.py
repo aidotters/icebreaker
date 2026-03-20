@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from src.api.v1.services.nodes.apply_guardrails import apply_guardrails
 from src.api.v1.services.nodes.close_node import close_node
@@ -132,9 +132,11 @@ class TestCloseNode:
 class TestGraphIntegration:
     def test_full_graph_with_mock_llm(self):
         mock_response = '{"message": "テスト", "realtime": false, "category": "テスト"}\n' * 5
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.return_value = mock_response
         with patch(
-            "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-            return_value=mock_response,
+            "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+            return_value=mock_llm,
         ):
             from src.api.v1.services.graph import compiled_graph
 
@@ -143,9 +145,11 @@ class TestGraphIntegration:
             assert len(result["messages"]) > 0
 
     def test_full_graph_llm_failure_fallback(self):
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.side_effect = Exception("LLM API error")
         with patch(
-            "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-            side_effect=Exception("LLM API error"),
+            "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+            return_value=mock_llm,
         ):
             from src.api.v1.services.graph import compiled_graph
 

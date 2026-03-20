@@ -10,6 +10,7 @@ dependencies = [
     "langgraph>=0.3.0",
     "google-genai>=1.0.0",
     "boto3>=1.35.0",
+    "ollama>=0.4.0",
     "pydantic-settings>=2.7.0",
     "moto[dynamodb]>=5.0.0",
     "python-dotenv>=1.0.0",
@@ -36,7 +37,7 @@ disallow_untyped_defs = true
 exclude = ["scripts/"]
 
 [[tool.mypy.overrides]]
-module = ["boto3.*", "botocore.*", "moto.*", "google.*", "langgraph.*", "langchain_core.*"]
+module = ["boto3.*", "botocore.*", "moto.*", "google.*", "langgraph.*", "langchain_core.*", "ollama.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

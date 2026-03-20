@@ -213,7 +213,7 @@ def test_full_graph_with_mock_llm(self):
 ### モック・スタブの使用
 
 **原則**:
-- 外部API（Gemini、ユーザー属性API、長期記憶API）: モック/monkeypatch
+- 外部API（Ollama/Gemini、ユーザー属性API、長期記憶API）: モック/monkeypatch
 - DynamoDB: moto でモック
 - ビジネスロジック（ノード関数、ガードレール）: 実装を使用
 

@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     aws_secret_access_key: str = ""
     dynamodb_table_name: str = "first_messages"
     dynamodb_endpoint_url: str = ""
+    llm_provider: str = "ollama"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "gemma3"
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

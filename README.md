@@ -25,7 +25,10 @@ cp .env.example .env
 
 | 変数名 | 説明 | デフォルト |
 |--------|------|-----------|
-| `GOOGLE_API_KEY` | Gemini API キー | （必須） |
+| `LLM_PROVIDER` | LLMプロバイダ (`ollama` / `gemini`) | `ollama` |
+| `OLLAMA_BASE_URL` | Ollama 接続先URL | `http://localhost:11434` |
+| `OLLAMA_MODEL` | Ollama で使用するモデル名 | `gemma3` |
+| `GOOGLE_API_KEY` | Gemini API キー（`LLM_PROVIDER=gemini` 時に必須） | （空） |
 | `USE_MOCK_LONGTERM_MEMORY` | 長期記憶モック使用 | `true` |
 | `USE_MOCK_USER_ATTRIBUTES` | ユーザー属性モック使用 | `true` |
 | `AWS_DEFAULT_REGION` | AWS リージョン | `ap-northeast-1` |
@@ -76,7 +79,7 @@ curl -X GET http://localhost:8000/api/v1/first-message/messages \
 curl -X PUT http://localhost:8000/api/v1/first-message/messages \
   -H "X-Account-Id: testuser001" \
   -H "Content-Type: application/json" \
-  -d '{"message_id": "xxx-xxx"}'
+  -d '{"message_id": "9d8a76af-44f0-43c4-93ed-dc03f5d839fe"}'
 ```
 
 ## Docker 開発環境

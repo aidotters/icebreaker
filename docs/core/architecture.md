@@ -17,6 +17,7 @@
 | uvicorn | >=0.34.0 | ASGIサーバー | FastAPIの標準ASGIサーバー、ホットリロード対応 |
 | LangGraph | >=0.3.0 | グラフベース処理オーケストレーション | 条件分岐・並列実行を含むワークフローを宣言的に定義可能 |
 | google-genai | >=1.0.0 | LLMクライアント（Gemini API） | Gemini 2.5 Flashによるメッセージ生成 |
+| ollama | >=0.4.0 | LLMクライアント（Ollama/Gemma3） | ローカルLLMによるメッセージ生成（コスト削減用） |
 | boto3 | >=1.35.0 | AWS SDK（DynamoDB） | DynamoDBとの通信に使用 |
 | pydantic-settings | >=2.7.0 | 設定管理 | 環境変数からの型安全な設定読み込み |
 | moto[dynamodb] | >=5.0.0 | AWSモック | テスト時のDynamoDBモック |
@@ -78,6 +79,10 @@
 ```
 infra/
 ├── factory.py                          # ランタイム切替ファクトリ
+├── llm/                               # LLMクライアント
+│   ├── llm_client_interface.py        # ABC定義
+│   ├── llm_client_gemini.py           # Gemini API実装
+│   └── llm_client_ollama.py           # Ollama実装
 ├── user_attributes/
 │   ├── user_attributes_client_interface.py  # ABC定義
 │   ├── user_attributes_client_impl.py       # 本番実装
@@ -88,7 +93,7 @@ infra/
     └── longterm_memory_client_mock.py
 ```
 
-ファクトリが `Settings` の `use_mock_*` フラグに基づき実装を切り替える。
+ファクトリが `Settings` の `use_mock_*` フラグ（longterm_memory, user_attributes）および `llm_provider` 設定（`"ollama"` / `"gemini"`）に基づき実装を切り替える。
 
 ### グラフベース処理（LangGraph StateGraph）
 
@@ -170,6 +175,7 @@ graph TD
 
 - **APIキー管理**: 環境変数で管理（`.env` はGit管理外）
 - **機密情報**: `GOOGLE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` は環境変数経由
+- **LLMプロバイダ切替**: `LLM_PROVIDER` 環境変数で `"ollama"` / `"gemini"` を切替（デフォルト: `"ollama"`）
 - **DynamoDBアクセス**: IAM認証（ローカル開発時はDynamoDB Localを使用）
 
 ### 入力検証
@@ -217,7 +223,7 @@ graph TD
 - **Python**: 3.13
 - **パッケージマネージャ**: uv
 - **Docker**: Dockerfile + docker-compose.yml による開発環境
-- **必要な外部依存**: Google Gemini API、DynamoDB（ローカル開発時は DynamoDB Local）
+- **必要な外部依存**: LLMプロバイダ（Ollama/Gemma3 または Google Gemini API）、DynamoDB（ローカル開発時は DynamoDB Local）
 
 ### 開発環境サービス構成
 
@@ -234,7 +240,8 @@ graph TD
 | fastapi | Web API | 範囲指定 (>=0.115.0) |
 | uvicorn | ASGIサーバー | 範囲指定 (>=0.34.0) |
 | langgraph | ワークフロー | 範囲指定 (>=0.3.0) |
-| google-genai | LLMクライアント | 範囲指定 (>=1.0.0) |
+| google-genai | LLMクライアント（Gemini） | 範囲指定 (>=1.0.0) |
+| ollama | LLMクライアント（Ollama/Gemma3） | 範囲指定 (>=0.4.0) |
 | boto3 | AWS SDK | 範囲指定 (>=1.35.0) |
 | pydantic-settings | 設定管理 | 範囲指定 (>=2.7.0) |
 | moto[dynamodb] | AWSテストモック | 範囲指定 (>=5.0.0) |

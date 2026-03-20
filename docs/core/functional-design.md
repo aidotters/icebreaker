@@ -9,7 +9,7 @@ graph TB
     Service[Service レイヤー<br/>LangGraph]
     Infra[Infrastructure レイヤー<br/>外部サービス抽象]
     DB[(DynamoDB)]
-    LLM[Gemini 2.5 Flash]
+    LLM[LLMプロバイダ<br/>Ollama/Gemma3 or Gemini]
     ExtUA[ユーザー属性API]
     ExtLM[長期記憶API]
 
@@ -17,7 +17,7 @@ graph TB
     Router --> Service
     Router --> DB
     Service --> Infra
-    Service --> LLM
+    Infra --> LLM
     Infra --> ExtUA
     Infra --> ExtLM
 ```
@@ -29,7 +29,7 @@ graph TB
 | 言語 | Python 3.13 | 型ヒント・asyncio対応、豊富なAI/MLエコシステム |
 | Webフレームワーク | FastAPI | 自動バリデーション、OpenAPI生成、非同期対応 |
 | ワークフロー | LangGraph | 条件分岐・並列実行を宣言的に定義 |
-| LLM | Google Gemini 2.5 Flash | 高速なメッセージ生成 |
+| LLM | Ollama/Gemma3 or Gemini 2.5 Flash | メッセージ生成（`LLM_PROVIDER` 環境変数で切替） |
 | データベース | DynamoDB | サーバーレス、PAY_PER_REQUEST |
 | 設定管理 | pydantic-settings | 型安全な環境変数読み込み |
 
@@ -144,10 +144,11 @@ def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_aci
 **責務**:
 - 11ノードの処理フローを定義・実行（next_roundノードによるリトライループを含む）
 - 並列データ取得、条件分岐、フォールバック制御
+- 注: `decide_next_node.py` は `add_conditional_edges` の引数として使用される条件分岐関数を提供し、グラフノードとしては登録されない
 
 **依存関係**:
 - `services/nodes/*` の各ノード関数
-- `services/llm_client.py`（LLM呼び出し）
+- `services/llm_client.py`（SYSTEM_PROMPT定義・JSONLレスポンスパース）
 - `services/guardrail.py`（コンテンツフィルタリング）
 
 ### Infrastructure: factory.py
@@ -157,6 +158,7 @@ def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_aci
 
 **インターフェース**:
 ```python
+def get_llm_client() -> LlmClientInterface: ...
 def get_user_attributes_client() -> UserAttributesClientInterface: ...
 def get_longterm_memory_client() -> LongtermMemoryClientInterface: ...
 ```
@@ -171,7 +173,7 @@ sequenceDiagram
     participant Router
     participant DB as DynamoDB
     participant Service as LangGraph
-    participant LLM as Gemini API
+    participant LLM as LLMプロバイダ
 
     Client->>Router: GET /messages (X-Account-Id: xxx)
     Router->>DB: count_inventory(acid)
@@ -206,7 +208,7 @@ sequenceDiagram
     participant Router
     participant Service as LangGraph
     participant Infra as Infra Layer
-    participant LLM as Gemini API
+    participant LLM as LLMプロバイダ
     participant DB as DynamoDB
 
     Client->>Router: POST /messages (X-Account-Id: xxx)
@@ -355,7 +357,8 @@ PUT /api/v1/first-message/messages
 - LLMへの指示（100文字以内、質問形式、JSONL出力）を付与
 
 #### ステップ3: LLM呼び出し
-- Gemini 2.5 Flash にプロンプトを送信（temperature=0.8）
+- `LLM_PROVIDER` 設定に応じたプロバイダ（Ollama/Gemma3 または Gemini 2.5 Flash）にプロンプトを送信
+- `factory.get_llm_client()` でプロバイダ実装を取得し、`generate_messages(prompt)` を呼び出し
 - JSONL形式で5件のメッセージを生成
 
 #### ステップ4: 結果評価・フィルタリング

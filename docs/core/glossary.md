@@ -86,9 +86,17 @@
 
 **定義**: Google の大規模言語モデル（LLM）。
 
-**本プロジェクトでの用途**: ユーザー属性と会話記録を基にファーストメッセージを JSONL 形式で5件生成。`llm_client.py` で google-genai SDK を通じて呼び出し。
+**本プロジェクトでの用途**: `LLM_PROVIDER=gemini` 設定時にファーストメッセージを JSONL 形式で5件生成。`infra/llm/llm_client_gemini.py` で google-genai SDK を通じて呼び出し。
 
 **バージョン**: google-genai >=1.0.0
+
+### Ollama / Gemma3
+
+**定義**: Ollama はローカルで LLM を実行するためのツール。Gemma3 は Google のオープンモデル。
+
+**本プロジェクトでの用途**: `LLM_PROVIDER=ollama`（デフォルト）設定時にファーストメッセージを JSONL 形式で5件生成。`infra/llm/llm_client_ollama.py` で ollama パッケージを通じて呼び出し。ローカル開発時のAPI呼び出しコスト削減が目的。
+
+**バージョン**: ollama >=0.4.0
 
 ### DynamoDB
 
@@ -130,7 +138,7 @@
 
 **意味**: 1行に1つの JSON オブジェクトを記述するフォーマット
 
-**本プロジェクトでの使用**: LLM (Gemini) の出力形式。部分成功を可能にし、リトライを削減するために採用。各行が `{"message": "...", "realtime": bool, "category": "..."}` 形式。
+**本プロジェクトでの使用**: LLM（Ollama/Gemma3 または Gemini）の出力形式。部分成功を可能にし、リトライを削減するために採用。各行が `{"message": "...", "realtime": bool, "category": "..."}` 形式。
 
 ### CRUD
 

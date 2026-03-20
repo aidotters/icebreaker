@@ -1,10 +1,6 @@
 import json
 import logging
 
-from google import genai
-
-from src.api.v1.config import settings
-
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """あなたはマッチングアプリのファーストメッセージ生成AIです。
@@ -20,19 +16,6 @@ SYSTEM_PROMPT = """あなたはマッチングアプリのファーストメッ�
 {"message": "メッセージ本文", "realtime": true/false, "category": "カテゴリ名"}
 
 5行出力してください。それ以外のテキストは出力しないでください。"""
-
-
-def generate_messages(prompt: str) -> str:
-    client = genai.Client(api_key=settings.google_api_key)
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config=genai.types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            temperature=0.8,
-        ),
-    )
-    return response.text or ""
 
 
 def parse_jsonl_response(response_text: str) -> list[dict]:

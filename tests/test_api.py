@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
@@ -44,9 +44,11 @@ MOCK_LLM_RESPONSE = """{"message": "こんにちは！趣味は何ですか？",
 
 class TestPostMessages:
     def test_generate_messages_success(self, client):
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.return_value = MOCK_LLM_RESPONSE
         with patch(
-            "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-            return_value=MOCK_LLM_RESPONSE,
+            "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+            return_value=mock_llm,
         ):
             response = client.post(
                 "/api/v1/first-message/messages",
@@ -68,9 +70,11 @@ class TestPostMessages:
 
 class TestGetMessages:
     def test_get_messages_empty_inventory(self, client):
+        mock_llm = MagicMock()
+        mock_llm.generate_messages.return_value = MOCK_LLM_RESPONSE
         with patch(
-            "src.api.v1.services.nodes.make_first_messages_all.generate_messages",
-            return_value=MOCK_LLM_RESPONSE,
+            "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",
+            return_value=mock_llm,
         ):
             response = client.get(
                 "/api/v1/first-message/messages",
