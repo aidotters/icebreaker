@@ -10,7 +10,7 @@ def apply_guardrails(state: FirstMessageState) -> dict:
     log = logger.bind(node="apply_guardrails")
     log.info("node_started")
 
-    messages = state.get("messages", [])
+    messages = state.messages
     filtered = run_guardrails(messages)
     removed_count = len(messages) - len(filtered)
     if removed_count > 0:

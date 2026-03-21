@@ -6,6 +6,7 @@ from src.api.v1.services.constants import MAX_RETRY_COUNT, RETURN_COUNT
 from src.api.v1.services.nodes.close_node import close_node
 from src.api.v1.services.nodes.decide_next_node import decide_after_guardrails
 from src.api.v1.services.nodes.next_round import next_round
+from src.api.v1.services.state import FirstMessageState
 
 
 class TestDecideAfterGuardrails:
@@ -13,52 +14,52 @@ class TestDecideAfterGuardrails:
 
     def test_enough_messages_returns_close_node(self):
         """accumulated(2) + messages(1) = 3 >= RETURN_COUNT → close_node"""
-        state = {
-            "accumulated_messages": [{"message": "m1"}, {"message": "m2"}],
-            "messages": [{"message": "m3"}],
-            "retry_count": 0,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": "m1"}, {"message": "m2"}],
+            messages=[{"message": "m3"}],
+            retry_count=0,
+        )
         assert decide_after_guardrails(state) == "close_node"
 
     def test_no_messages_and_no_retry_returns_next_round(self):
         """accumulated(0) + messages(0) = 0 < RETURN_COUNT, retry 0 → next_round"""
-        state = {
-            "accumulated_messages": [],
-            "messages": [],
-            "retry_count": 0,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[],
+            messages=[],
+            retry_count=0,
+        )
         assert decide_after_guardrails(state) == "next_round"
 
     def test_insufficient_but_max_retry_returns_close_node(self):
         """accumulated(1) + messages(1) = 2 < RETURN_COUNT, retry=MAX → close_node"""
-        state = {
-            "accumulated_messages": [{"message": "m1"}],
-            "messages": [{"message": "m2"}],
-            "retry_count": MAX_RETRY_COUNT,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": "m1"}],
+            messages=[{"message": "m2"}],
+            retry_count=MAX_RETRY_COUNT,
+        )
         assert decide_after_guardrails(state) == "close_node"
 
     def test_insufficient_and_below_max_retry_returns_next_round(self):
         """accumulated(1) + messages(0) = 1 < RETURN_COUNT, retry=1 < MAX → next_round"""
-        state = {
-            "accumulated_messages": [{"message": "m1"}],
-            "messages": [],
-            "retry_count": 1,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": "m1"}],
+            messages=[],
+            retry_count=1,
+        )
         assert decide_after_guardrails(state) == "next_round"
 
     def test_defaults_when_fields_missing(self):
         """state にフィールドがない場合のデフォルト動作"""
-        state = {}
+        state = FirstMessageState()
         assert decide_after_guardrails(state) == "next_round"
 
     def test_exactly_return_count_returns_close_node(self):
         """ちょうど RETURN_COUNT 件で close_node"""
-        state = {
-            "accumulated_messages": [{"message": f"m{i}"} for i in range(RETURN_COUNT)],
-            "messages": [],
-            "retry_count": 0,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": f"m{i}"} for i in range(RETURN_COUNT)],
+            messages=[],
+            retry_count=0,
+        )
         assert decide_after_guardrails(state) == "close_node"
 
 
@@ -67,11 +68,11 @@ class TestNextRound:
 
     def test_accumulates_messages(self):
         """messages が accumulated_messages に累積される"""
-        state = {
-            "accumulated_messages": [{"message": "m1"}],
-            "messages": [{"message": "m2"}, {"message": "m3"}],
-            "retry_count": 0,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": "m1"}],
+            messages=[{"message": "m2"}, {"message": "m3"}],
+            retry_count=0,
+        )
         result = next_round(state)
         assert len(result["accumulated_messages"]) == 3
         assert result["accumulated_messages"][0]["message"] == "m1"
@@ -80,28 +81,28 @@ class TestNextRound:
 
     def test_increments_retry_count(self):
         """retry_count がインクリメントされる"""
-        state = {
-            "accumulated_messages": [],
-            "messages": [{"message": "m1"}],
-            "retry_count": 0,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[],
+            messages=[{"message": "m1"}],
+            retry_count=0,
+        )
         result = next_round(state)
         assert result["retry_count"] == 1
 
     def test_handles_empty_state(self):
         """state にフィールドがない場合のデフォルト動作"""
-        state = {}
+        state = FirstMessageState()
         result = next_round(state)
         assert result["accumulated_messages"] == []
         assert result["retry_count"] == 1
 
     def test_second_retry(self):
         """2回目のリトライで正しく累積される"""
-        state = {
-            "accumulated_messages": [{"message": "m1"}, {"message": "m2"}],
-            "messages": [{"message": "m3"}],
-            "retry_count": 1,
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": "m1"}, {"message": "m2"}],
+            messages=[{"message": "m3"}],
+            retry_count=1,
+        )
         result = next_round(state)
         assert len(result["accumulated_messages"]) == 3
         assert result["retry_count"] == 2
@@ -112,10 +113,10 @@ class TestCloseNodeWithAccumulated:
 
     def test_merges_accumulated_and_messages(self):
         """accumulated_messages + messages が統合される"""
-        state = {
-            "accumulated_messages": [{"message": "m1"}],
-            "messages": [{"message": "m2"}, {"message": "m3"}],
-        }
+        state = FirstMessageState(
+            accumulated_messages=[{"message": "m1"}],
+            messages=[{"message": "m2"}, {"message": "m3"}],
+        )
         result = close_node(state)
         assert len(result["messages"]) == 3
         for msg in result["messages"]:
@@ -125,18 +126,18 @@ class TestCloseNodeWithAccumulated:
 
     def test_empty_accumulated_preserves_existing_behavior(self):
         """accumulated_messages が空の場合は既存動作と同一"""
-        state = {
-            "accumulated_messages": [],
-            "messages": [{"message": "m1"}, {"message": "m2"}],
-        }
+        state = FirstMessageState(
+            accumulated_messages=[],
+            messages=[{"message": "m1"}, {"message": "m2"}],
+        )
         result = close_node(state)
         assert len(result["messages"]) == 2
 
     def test_no_accumulated_field_preserves_existing_behavior(self):
         """accumulated_messages フィールドなしの場合は既存動作と同一"""
-        state = {
-            "messages": [{"message": "m1"}],
-        }
+        state = FirstMessageState(
+            messages=[{"message": "m1"}],
+        )
         result = close_node(state)
         assert len(result["messages"]) == 1
         assert result["messages"][0]["source"] == "llm"

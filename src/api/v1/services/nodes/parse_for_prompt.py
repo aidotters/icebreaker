@@ -9,8 +9,8 @@ def parse_for_prompt(state: FirstMessageState) -> dict:
     log = logger.bind(node="parse_for_prompt")
     log.info("node_started")
 
-    user_attrs = state.get("user_attributes", {})
-    memories = state.get("longterm_memory", {})
+    user_attrs = state.user_attributes.information
+    memories = state.longterm_memory.information
 
     prompt_parts = []
     prompt_parts.append("## ユーザー属性")

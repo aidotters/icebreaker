@@ -34,7 +34,7 @@ uv run mypy .
   - `logging_config.py`: structlog 初期化設定（`LOG_LEVEL`/`LOG_FORMAT` 環境変数で制御）
   - `router/`: ルーティング層
   - `services/`: ビジネスロジック層
-    - `state.py`: グラフの状態定義（`FirstMessageState`）
+    - `state.py`: グラフの状態定義（`SourceState` / `FirstMessageState` BaseModel）
     - `graph.py`: LangGraph StateGraph の構築・コンパイル
     - `llm_client.py`: SYSTEM_PROMPT定義・JSONLレスポンスパース（LLM呼び出しは`infra/llm/`に移行済み）
     - `guardrail.py`: コンテンツフィルタリング

@@ -57,7 +57,7 @@ FirstMessages/
 **役割**: ビジネスロジックの実装（LangGraphワークフロー）
 
 **配置ファイル**:
-- `state.py`: グラフの状態定義（`FirstMessageState` TypedDict）
+- `state.py`: グラフの状態定義（`SourceState` / `FirstMessageState` BaseModel）
 - `graph.py`: LangGraph StateGraph の構築・コンパイル
 - `llm_client.py`: SYSTEM_PROMPT定義とJSONLレスポンスパース
 - `guardrail.py`: コンテンツフィルタリングロジック

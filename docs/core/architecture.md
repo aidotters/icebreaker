@@ -111,6 +111,7 @@ graph TD
     MFA --> ELR[evaluate_llm_results]
     ELR -->|is_success=true| AG[apply_guardrails]
     ELR -->|error| FN[fail_node]
+    ELR -->|accumulated_messages あり| AG
     ELR -->|fallback| LP[load_preset]
     AG -->|accumulated >= RETURN_COUNT or retry >= MAX_RETRY_COUNT| CN[close_node]
     AG -->|accumulated < RETURN_COUNT and retry < MAX_RETRY_COUNT| NR[next_round]

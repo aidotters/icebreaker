@@ -43,8 +43,9 @@ class UserAttributesClientImpl(UserAttributesClientInterface): ...
 # モック: PascalCase + Mock サフィックス
 class UserAttributesClientMock(UserAttributesClientInterface): ...
 
-# TypedDict: PascalCase
-class FirstMessageState(TypedDict, total=False): ...
+# BaseModel: PascalCase
+class FirstMessageState(BaseModel): ...
+class SourceState(BaseModel): ...
 ```
 
 ### コードフォーマット
@@ -71,14 +72,14 @@ line-length = 120
 - 個別メッセージの検証失敗: そのメッセージのみスキップして続行
 
 ```python
-# 外部データ取得: 失敗時はデフォルト値
+# 外部データ取得: 失敗時はデフォルト値（SourceState で返却）
 try:
     client = get_user_attributes_client()
-    attributes = client.get_attributes(state["acid"])
-    return {"user_attributes": attributes}
+    attributes = client.get_attributes(state.acid)
+    return {"user_attributes": SourceState(acid=state.acid, information=attributes)}
 except Exception as e:
     logger.error("failed to fetch user attributes", exception=str(e))
-    return {"user_attributes": {}}
+    return {"user_attributes": SourceState(acid=state.acid)}
 
 # バリデーション: HTTPExceptionで返却
 if not re.match(r"^[a-zA-Z0-9]{1,64}$", acid):

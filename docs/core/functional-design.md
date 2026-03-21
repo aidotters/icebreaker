@@ -61,16 +61,20 @@ graph TB
 ### エンティティ: FirstMessageState (グラフ状態)
 
 ```python
-class FirstMessageState(TypedDict, total=False):
-    acid: str                    # アカウントID
-    user_attributes: dict        # ユーザー属性データ
-    longterm_memory: dict        # 過去の会話記録
-    prompt: str                  # LLM用プロンプト
+class SourceState(BaseModel):
+    acid: str = ""               # アカウントID
+    information: Any = Field(default_factory=list)  # ソース情報
+
+class FirstMessageState(BaseModel):
+    acid: str = ""               # アカウントID
+    user_attributes: SourceState = Field(default_factory=lambda: SourceState(acid=""))  # ユーザー属性データ
+    longterm_memory: SourceState = Field(default_factory=lambda: SourceState(acid=""))  # 過去の会話記録
+    prompt: str = ""             # LLM用プロンプト
     messages: list[dict]         # 生成メッセージ（現ラウンドの一時データ）
     accumulated_messages: list[dict]  # ラウンド間の累積メッセージ
-    retry_count: int             # リトライ回数
-    error: str                   # エラーメッセージ
-    is_success: bool             # 成功フラグ
+    retry_count: int = 0         # リトライ回数
+    error: str = ""              # エラーメッセージ
+    is_success: bool = False     # 成功フラグ
 ```
 
 ### ER図
@@ -294,6 +298,8 @@ POST /api/v1/first-message/messages
 - Header: `X-Account-Id` (String, 必須, 英数字1-64文字)
 
 **レスポンス** (200 OK):
+
+正常時:
 ```json
 {
   "messages": [
@@ -304,7 +310,25 @@ POST /api/v1/first-message/messages
     }
   ],
   "skipped": false,
-  "saved_count": 5
+  "saved_count": 3
+}
+```
+
+在庫満杯時（スキップ）:
+```json
+{
+  "messages": [],
+  "skipped": true,
+  "reason": "inventory full"
+}
+```
+
+生成失敗時:
+```json
+{
+  "messages": [],
+  "skipped": false,
+  "reason": "generation failed"
 }
 ```
 

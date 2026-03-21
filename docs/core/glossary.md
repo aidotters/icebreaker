@@ -4,7 +4,7 @@
 
 このドキュメントは、FirstMessages プロジェクト内で使用される用語の定義を管理します。
 
-**更新日**: 2026-03-20
+**更新日**: 2026-03-21
 
 ## ドメイン用語
 
@@ -223,14 +223,26 @@ stateDiagram-v2
 - `ttl`: DynamoDB TTL用Unixタイムスタンプ
 - `expire_at`: 有効期限（ISO 8601）
 
+### SourceState
+
+**定義**: ソース情報（ユーザー属性・長期記憶）を型安全に保持する Pydantic BaseModel。
+
+**主要フィールド**:
+- `acid`: アカウントID（`str`、デフォルト: `""`）
+- `information`: ソース情報（`Any`、デフォルト: `[]`）
+
+**説明**: `FirstMessageState` の `user_attributes` / `longterm_memory` フィールドの型として使用。ソース情報へのアクセスを `state.user_attributes.information` のように型安全に表現する。
+
+**関連用語**: FirstMessageState
+
 ### FirstMessageState
 
-**定義**: LangGraph ワークフローの実行中に保持される状態オブジェクト (TypedDict)。
+**定義**: LangGraph ワークフローの実行中に保持される状態オブジェクト (Pydantic BaseModel)。
 
 **主要フィールド**:
 - `acid`: アカウントID
-- `user_attributes`: ユーザー属性
-- `longterm_memory`: 過去の会話記録
+- `user_attributes`: ユーザー属性（`SourceState` 型）
+- `longterm_memory`: 過去の会話記録（`SourceState` 型）
 - `prompt`: LLM用プロンプト
 - `messages`: 生成メッセージリスト（現ラウンドの一時データ）
 - `accumulated_messages`: ラウンド間の累積メッセージ

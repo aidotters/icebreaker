@@ -14,7 +14,7 @@ def make_first_messages_all(state: FirstMessageState) -> dict:
     log.info("node_started")
     start = time.perf_counter()
 
-    prompt = state.get("prompt", "")
+    prompt = state.prompt
     if not prompt:
         log.warning("node_completed", detail="no prompt provided")
         return {"messages": [], "error": "No prompt provided"}

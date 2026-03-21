@@ -12,13 +12,13 @@ def decide_after_llm_eval(state: FirstMessageState) -> str:
     start = time.perf_counter()
     log = logger.bind(node="decide_after_llm_eval")
     log.info("node_started")
-    if state.get("is_success"):
+    if state.is_success:
         log.info("decision", next_node="apply_guardrails")
         result = "apply_guardrails"
-    elif state.get("error"):
+    elif state.error:
         log.info("decision", next_node="fail_node")
         result = "fail_node"
-    elif state.get("accumulated_messages"):
+    elif state.accumulated_messages:
         log.info("decision", next_node="apply_guardrails", detail="retry with accumulated messages")
         result = "apply_guardrails"
     else:
@@ -33,9 +33,9 @@ def decide_after_guardrails(state: FirstMessageState) -> str:
     start = time.perf_counter()
     log = logger.bind(node="decide_after_guardrails")
     log.info("node_started")
-    accumulated = state.get("accumulated_messages", [])
-    messages = state.get("messages", [])
-    retry_count = state.get("retry_count", 0)
+    accumulated = state.accumulated_messages
+    messages = state.messages
+    retry_count = state.retry_count
 
     total = len(accumulated) + len(messages)
     if total >= RETURN_COUNT:

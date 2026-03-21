@@ -10,44 +10,57 @@ from src.api.v1.services.nodes.fetch_user_attributes import fetch_user_attribute
 from src.api.v1.services.nodes.load_preset_first_messages import load_preset_first_messages
 from src.api.v1.services.nodes.parse_for_prompt import parse_for_prompt
 from src.api.v1.services.guardrail import apply_guardrails as guardrail_filter, check_message
+from src.api.v1.services.state import FirstMessageState, SourceState
 
 
 class TestFetchNodes:
     def test_fetch_user_attributes(self):
-        state = {"acid": "test123"}
+        state = FirstMessageState(acid="test123")
         result = fetch_user_attributes(state)
         assert "user_attributes" in result
-        assert result["user_attributes"]["age"] == 30
+        assert isinstance(result["user_attributes"], SourceState)
+        assert result["user_attributes"].information["age"] == 30
 
     def test_fetch_longterm_memory(self):
-        state = {"acid": "test123"}
+        state = FirstMessageState(acid="test123")
         result = fetch_longterm_memory(state)
         assert "longterm_memory" in result
-        assert "memories" in result["longterm_memory"]
+        assert isinstance(result["longterm_memory"], SourceState)
+        assert "memories" in result["longterm_memory"].information
 
 
 class TestEvaluateFetchResults:
     def test_with_data(self):
-        state = {
-            "user_attributes": {"age": 25},
-            "longterm_memory": {"memories": [{"topic": "test", "content": "test"}]},
-        }
+        state = FirstMessageState(
+            user_attributes=SourceState(acid="test", information={"age": 25}),
+            longterm_memory=SourceState(acid="test", information={"memories": [{"topic": "test", "content": "test"}]}),
+        )
         result = evaluate_fetch_results(state)
-        assert result["user_attributes"]["age"] == 25
+        assert isinstance(result["user_attributes"], SourceState)
+        assert result["user_attributes"].information["age"] == 25
 
     def test_with_empty_data(self):
-        state = {"user_attributes": {}, "longterm_memory": {}}
+        state = FirstMessageState(
+            user_attributes=SourceState(acid="test"),
+            longterm_memory=SourceState(acid="test"),
+        )
         result = evaluate_fetch_results(state)
-        assert result["user_attributes"]["age"] == 0
-        assert result["longterm_memory"]["memories"] == []
+        assert result["user_attributes"].information["age"] == 0
+        assert result["longterm_memory"].information["memories"] == []
 
 
 class TestParseForPrompt:
     def test_parse_for_prompt(self):
-        state = {
-            "user_attributes": {"age": 30, "gender": "male", "prefecture": "東京都", "interests": ["音楽"]},
-            "longterm_memory": {"memories": [{"topic": "音楽", "content": "ジャズが好き"}]},
-        }
+        state = FirstMessageState(
+            user_attributes=SourceState(
+                acid="test",
+                information={"age": 30, "gender": "male", "prefecture": "東京都", "interests": ["音楽"]},
+            ),
+            longterm_memory=SourceState(
+                acid="test",
+                information={"memories": [{"topic": "音楽", "content": "ジャズが好き"}]},
+            ),
+        )
         result = parse_for_prompt(state)
         assert "prompt" in result
         assert "東京都" in result["prompt"]
@@ -56,35 +69,35 @@ class TestParseForPrompt:
 
 class TestEvaluateLlmResults:
     def test_success(self):
-        state = {"messages": [{"message": "こんにちは"}], "error": ""}
+        state = FirstMessageState(messages=[{"message": "こんにちは"}], error="")
         result = evaluate_llm_results(state)
         assert result["is_success"] is True
 
     def test_failure_no_messages(self):
-        state = {"messages": [], "error": "LLM failed"}
+        state = FirstMessageState(messages=[], error="LLM failed")
         result = evaluate_llm_results(state)
         assert result["is_success"] is False
 
     def test_failure_invalid_messages(self):
-        state = {"messages": [{"invalid": "no message field"}], "error": ""}
+        state = FirstMessageState(messages=[{"invalid": "no message field"}], error="")
         result = evaluate_llm_results(state)
         assert result["is_success"] is False
 
 
 class TestDecideNextNode:
     def test_success_path(self):
-        assert decide_after_llm_eval({"is_success": True}) == "apply_guardrails"
+        assert decide_after_llm_eval(FirstMessageState(is_success=True)) == "apply_guardrails"
 
     def test_failure_path(self):
-        assert decide_after_llm_eval({"is_success": False}) == "load_preset"
+        assert decide_after_llm_eval(FirstMessageState(is_success=False)) == "load_preset"
 
     def test_fatal_error_path(self):
-        assert decide_after_llm_eval({"is_success": False, "error": "fatal error"}) == "fail_node"
+        assert decide_after_llm_eval(FirstMessageState(is_success=False, error="fatal error")) == "fail_node"
 
 
 class TestLoadPreset:
     def test_load_preset(self):
-        result = load_preset_first_messages({})
+        result = load_preset_first_messages(FirstMessageState())
         assert len(result["messages"]) == 5
         assert result["is_success"] is True
 
@@ -110,19 +123,19 @@ class TestGuardrails:
         assert filtered[0]["message"] == "こんにちは！"
 
     def test_apply_guardrails_node(self):
-        state = {
-            "messages": [
+        state = FirstMessageState(
+            messages=[
                 {"message": "こんにちは！"},
                 {"message": "あ" * 101},
             ]
-        }
+        )
         result = apply_guardrails(state)
         assert len(result["messages"]) == 1
 
 
 class TestCloseNode:
     def test_close_node_assigns_ids(self):
-        state = {"messages": [{"message": "test", "realtime": False}]}
+        state = FirstMessageState(messages=[{"message": "test", "realtime": False}])
         result = close_node(state)
         assert "message_id" in result["messages"][0]
         assert result["messages"][0]["source"] == "llm"
