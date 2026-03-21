@@ -22,6 +22,7 @@
 | pydantic-settings | >=2.7.0 | 設定管理 | 環境変数からの型安全な設定読み込み |
 | moto[dynamodb] | >=5.0.0 | AWSモック | テスト時のDynamoDBモック |
 | python-dotenv | >=1.0.0 | 環境変数読み込み | .envファイルからの環境変数ロード |
+| structlog | >=24.1.0 | 構造化ログ | contextvarsベースのコンテキスト伝播、JSON/コンソール出力切替 |
 
 ### 開発ツール
 

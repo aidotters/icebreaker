@@ -1,6 +1,10 @@
-from fastapi import FastAPI
+from src.api.v1.logging_config import setup_logging
 
-from src.api.v1.router import first_message, first_message_generate, first_message_state
+setup_logging()
+
+from fastapi import FastAPI  # noqa: E402
+
+from src.api.v1.router import first_message, first_message_generate, first_message_state  # noqa: E402
 
 app = FastAPI(title="First Message Generation API", version="0.1.0")
 

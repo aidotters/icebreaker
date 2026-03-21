@@ -1,5 +1,8 @@
+import structlog
+
 from src.api.v1.services.state import FirstMessageState
 
+logger = structlog.get_logger()
 
 PRESET_MESSAGES = [
     {
@@ -15,4 +18,7 @@ PRESET_MESSAGES = [
 
 
 def load_preset_first_messages(state: FirstMessageState) -> dict:
+    log = logger.bind(node="load_preset_first_messages")
+    log.info("node_started", detail="using preset messages")
+    log.info("node_completed", message_count=len(PRESET_MESSAGES))
     return {"messages": PRESET_MESSAGES, "is_success": True}

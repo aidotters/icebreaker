@@ -1,5 +1,6 @@
-import logging
+import time
 
+import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from src.api.v1.dependencies import validate_acid
@@ -7,12 +8,13 @@ from src.api.v1.first_messages import make_first_message_json
 from src.api.v1.services.constants import INVENTORY_LIMIT, RETURN_COUNT
 from src.db.dynamo import count_inventory, save_messages, update_message_status
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 router = APIRouter()
 
 
 def _background_generate(acid: str) -> None:
+    structlog.contextvars.bind_contextvars(acid=acid)
     try:
         messages = make_first_message_json(acid)
         if messages:
@@ -27,40 +29,59 @@ def _background_generate(acid: str) -> None:
             if msgs_to_save:
                 save_messages(acid, msgs_to_save)
     except Exception as e:
-        logger.error(f"Background generation failed: {e}")
+        logger.error("background_generation_failed", exception=str(e))
+    finally:
+        structlog.contextvars.clear_contextvars()
 
 
 @router.get("/messages")
 def get_messages(background_tasks: BackgroundTasks, acid: str = Depends(validate_acid)) -> dict[str, object]:
-    inventory = count_inventory(acid)
+    structlog.contextvars.bind_contextvars(acid=acid)
+    start = time.perf_counter()
+    try:
+        logger.info("request_received", method="GET", path="/messages")
 
-    if inventory["total"] < RETURN_COUNT:
-        messages = make_first_message_json(acid)
-        if messages:
-            current_inventory = count_inventory(acid)
-            realtime_msgs = [m for m in messages if m.get("realtime") is True]
-            non_realtime_msgs = [m for m in messages if m.get("realtime") is not True]
+        inventory = count_inventory(acid)
 
-            realtime_capacity = max(0, INVENTORY_LIMIT - current_inventory["realtime"])
-            non_realtime_capacity = max(0, INVENTORY_LIMIT - current_inventory["non_realtime"])
+        if inventory["total"] < RETURN_COUNT:
+            messages = make_first_message_json(acid)
+            if messages:
+                current_inventory = count_inventory(acid)
+                realtime_msgs = [m for m in messages if m.get("realtime") is True]
+                non_realtime_msgs = [m for m in messages if m.get("realtime") is not True]
 
-            msgs_to_save = realtime_msgs[:realtime_capacity] + non_realtime_msgs[:non_realtime_capacity]
-            if msgs_to_save:
-                save_messages(acid, msgs_to_save)
+                realtime_capacity = max(0, INVENTORY_LIMIT - current_inventory["realtime"])
+                non_realtime_capacity = max(0, INVENTORY_LIMIT - current_inventory["non_realtime"])
 
-            return {"messages": messages[:RETURN_COUNT]}
+                msgs_to_save = realtime_msgs[:realtime_capacity] + non_realtime_msgs[:non_realtime_capacity]
+                if msgs_to_save:
+                    save_messages(acid, msgs_to_save)
 
-        return {"messages": []}
+                elapsed_ms = round((time.perf_counter() - start) * 1000)
+                logger.info("request_completed", status_code=200, elapsed_ms=elapsed_ms)
+                return {"messages": messages[:RETURN_COUNT]}
 
-    items = inventory["items"]
-    return_messages = items[:RETURN_COUNT]
+            elapsed_ms = round((time.perf_counter() - start) * 1000)
+            logger.info("request_completed", status_code=200, elapsed_ms=elapsed_ms)
+            return {"messages": []}
 
-    for msg in return_messages:
-        update_message_status(acid, msg["message_id"], 1)
+        items = inventory["items"]
+        return_messages = items[:RETURN_COUNT]
 
-    needs_background = inventory["realtime"] < INVENTORY_LIMIT or inventory["non_realtime"] < INVENTORY_LIMIT
+        for msg in return_messages:
+            update_message_status(acid, msg["message_id"], 1)
 
-    if needs_background:
-        background_tasks.add_task(_background_generate, acid)
+        needs_background = inventory["realtime"] < INVENTORY_LIMIT or inventory["non_realtime"] < INVENTORY_LIMIT
 
-    return {"messages": return_messages}
+        if needs_background:
+            background_tasks.add_task(_background_generate, acid)
+
+        elapsed_ms = round((time.perf_counter() - start) * 1000)
+        logger.info("request_completed", status_code=200, elapsed_ms=elapsed_ms)
+        return {"messages": return_messages}
+    except Exception as e:
+        elapsed_ms = round((time.perf_counter() - start) * 1000)
+        logger.error("request_failed", exception=str(e), elapsed_ms=elapsed_ms)
+        raise
+    finally:
+        structlog.contextvars.clear_contextvars()

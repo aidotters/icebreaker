@@ -32,6 +32,7 @@ graph TB
 | LLM | Ollama/Gemma3 or Gemini 2.5 Flash | メッセージ生成（`LLM_PROVIDER` 環境変数で切替） |
 | データベース | DynamoDB | サーバーレス、PAY_PER_REQUEST |
 | 設定管理 | pydantic-settings | 型安全な環境変数読み込み |
+| ログ | structlog | contextvarsベースの構造化ログ（JSON/コンソール出力切替） |
 
 ## データモデル定義
 

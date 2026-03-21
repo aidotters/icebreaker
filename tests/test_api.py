@@ -157,9 +157,7 @@ class TestGetMessages:
             ]
             save_messages("testuser123", msgs, dynamodb)
 
-            with patch(
-                "src.api.v1.router.first_message._background_generate"
-            ) as mock_bg:
+            with patch("src.api.v1.router.first_message._background_generate") as mock_bg:
                 response = client.get(
                     "/api/v1/first-message/messages",
                     headers={ACID_HEADER: "testuser123"},
@@ -200,9 +198,7 @@ class TestGetMessages:
             ]
             save_messages("testuser123", msgs, dynamodb)
 
-            with patch(
-                "src.api.v1.router.first_message._background_generate"
-            ) as mock_bg:
+            with patch("src.api.v1.router.first_message._background_generate") as mock_bg:
                 response = client.get(
                     "/api/v1/first-message/messages",
                     headers={ACID_HEADER: "testuser123"},

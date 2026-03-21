@@ -1,7 +1,14 @@
+import structlog
+
 from src.api.v1.services.state import FirstMessageState
+
+logger = structlog.get_logger()
 
 
 def parse_for_prompt(state: FirstMessageState) -> dict:
+    log = logger.bind(node="parse_for_prompt")
+    log.info("node_started")
+
     user_attrs = state.get("user_attributes", {})
     memories = state.get("longterm_memory", {})
 
@@ -25,4 +32,5 @@ def parse_for_prompt(state: FirstMessageState) -> dict:
     prompt_parts.append("\n上記の情報を元に、この相手に送るファーストメッセージを5件生成してください。")
 
     prompt = "\n".join(prompt_parts)
+    log.info("node_completed", prompt_length=len(prompt))
     return {"prompt": prompt}

@@ -82,9 +82,7 @@ class TestWaitForDynamodb:
         """全リトライ失敗で sys.exit(1) が呼ばれる."""
         mock_client = MagicMock()
         mock_boto3.client.return_value = mock_client
-        mock_client.list_tables.side_effect = EndpointConnectionError(
-            endpoint_url="http://localhost:8000"
-        )
+        mock_client.list_tables.side_effect = EndpointConnectionError(endpoint_url="http://localhost:8000")
 
         with pytest.raises(SystemExit) as exc_info:
             wait_for_dynamodb(max_retries=3, interval=0.1)

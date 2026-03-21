@@ -88,9 +88,7 @@ class TestMakeFirstMessagesAllUsesFactory:
     def test_make_first_messages_all_uses_factory(self):
         """ノードがget_llm_client()経由でLLMクライアントを取得する"""
         mock_llm_client = MagicMock()
-        mock_llm_client.generate_messages.return_value = (
-            '{"message": "テスト", "realtime": false, "category": "挨拶"}'
-        )
+        mock_llm_client.generate_messages.return_value = '{"message": "テスト", "realtime": false, "category": "挨拶"}'
 
         with patch(
             "src.api.v1.services.nodes.make_first_messages_all.get_llm_client",

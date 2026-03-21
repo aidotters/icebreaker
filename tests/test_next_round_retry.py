@@ -149,12 +149,8 @@ class TestGraphIntegration:
     def _mock_infra(self):
         """外部サービス呼び出しをモック化"""
         with (
-            patch(
-                "src.api.v1.services.nodes.fetch_user_attributes.get_user_attributes_client"
-            ) as mock_ua,
-            patch(
-                "src.api.v1.services.nodes.fetch_longterm_memory.get_longterm_memory_client"
-            ) as mock_lm,
+            patch("src.api.v1.services.nodes.fetch_user_attributes.get_user_attributes_client") as mock_ua,
+            patch("src.api.v1.services.nodes.fetch_longterm_memory.get_longterm_memory_client") as mock_lm,
         ):
             mock_ua.return_value.get_attributes.return_value = {}
             mock_lm.return_value.get_memory.return_value = {}
@@ -167,9 +163,7 @@ class TestGraphIntegration:
 
     def test_no_retry_when_enough_messages(self, _mock_infra):
         """1回目で3件以上: リトライなし"""
-        msgs = [
-            {"message": f"msg{i}", "realtime": False, "category": "趣味"} for i in range(5)
-        ]
+        msgs = [{"message": f"msg{i}", "realtime": False, "category": "趣味"} for i in range(5)]
         mock_response = self._make_jsonl(msgs)
 
         mock_llm = MagicMock()
@@ -188,12 +182,8 @@ class TestGraphIntegration:
 
     def test_retry_then_enough_messages(self, _mock_infra):
         """1回目2件→リトライで3件以上: リトライ後に停止"""
-        first_round = [
-            {"message": f"msg{i}", "realtime": False, "category": "趣味"} for i in range(2)
-        ]
-        second_round = [
-            {"message": f"retry_msg{i}", "realtime": False, "category": "趣味"} for i in range(3)
-        ]
+        first_round = [{"message": f"msg{i}", "realtime": False, "category": "趣味"} for i in range(2)]
+        second_round = [{"message": f"retry_msg{i}", "realtime": False, "category": "趣味"} for i in range(3)]
 
         call_count = 0
 
@@ -251,13 +241,8 @@ class TestGraphIntegration:
 
     def test_llm_error_during_retry_preserves_accumulated(self, _mock_infra):
         """リトライ中のLLMエラー時に累積メッセージが保持される"""
-        first_round = [
-            {"message": f"msg{i}", "realtime": False, "category": "趣味"} for i in range(2)
-        ]
-        third_round = [
-            {"message": f"retry2_msg{i}", "realtime": False, "category": "趣味"}
-            for i in range(3)
-        ]
+        first_round = [{"message": f"msg{i}", "realtime": False, "category": "趣味"} for i in range(2)]
+        third_round = [{"message": f"retry2_msg{i}", "realtime": False, "category": "趣味"} for i in range(3)]
 
         call_count = 0
 

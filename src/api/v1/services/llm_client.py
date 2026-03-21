@@ -1,7 +1,8 @@
 import json
-import logging
 
-logger = logging.getLogger(__name__)
+import structlog
+
+logger = structlog.get_logger()
 
 SYSTEM_PROMPT = """あなたはマッチングアプリのファーストメッセージ生成AIです。
 ユーザーの属性と過去の会話記録を元に、相手に送る最初のメッセージを5件生成してください。
@@ -29,6 +30,6 @@ def parse_jsonl_response(response_text: str) -> list[dict]:
             if "message" in msg:
                 messages.append(msg)
         except json.JSONDecodeError:
-            logger.warning(f"Failed to parse JSONL line: {line}")
+            logger.warning("jsonl_parse_failed", line=line)
             continue
     return messages

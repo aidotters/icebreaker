@@ -36,6 +36,8 @@ cp .env.example .env
 | `AWS_SECRET_ACCESS_KEY` | AWS シークレットアクセスキー | `testing` |
 | `DYNAMODB_TABLE_NAME` | DynamoDB テーブル名 | `first_messages` |
 | `DYNAMODB_ENDPOINT_URL` | DynamoDB エンドポイントURL | （空欄で AWS 実サービス） |
+| `LOG_LEVEL` | ログレベル (`DEBUG` / `INFO` / `WARNING` / `ERROR`) | `DEBUG` |
+| `LOG_FORMAT` | ログ出力形式 (`console` / `json`) | `console` |
 
 ## 実行
 

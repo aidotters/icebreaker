@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import logging
 from typing import Any
+
+import structlog
 
 from src.api.v1.services.graph import compiled_graph
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 def make_first_message_json(acid: str) -> list[dict[str, Any]]:

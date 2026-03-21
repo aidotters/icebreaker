@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     llm_provider: str = "ollama"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "gemma3"
+    log_level: str = "DEBUG"
+    log_format: str = "console"
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

@@ -114,6 +114,14 @@
 
 **バージョン**: >=0.115.0
 
+### structlog
+
+**定義**: Python 向けの構造化ログライブラリ。contextvars ベースのコンテキスト伝播とプロセッサパイプラインを提供。
+
+**本プロジェクトでの用途**: 全レイヤー（router/nodes/infra/db）で構造化ログを出力。`LOG_FORMAT` 環境変数で `console`（カラー付き開発用）/ `json`（本番用）を切替。`bind_contextvars(acid=...)` により acid が全ログに自動付与される。
+
+**バージョン**: >=24.1.0
+
 ### pydantic-settings
 
 **定義**: Pydantic ベースの設定管理ライブラリ。環境変数を型安全に読み込む。

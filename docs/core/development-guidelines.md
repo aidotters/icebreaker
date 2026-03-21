@@ -77,13 +77,18 @@ try:
     attributes = client.get_attributes(state["acid"])
     return {"user_attributes": attributes}
 except Exception as e:
-    logger.error(f"Failed to fetch user attributes: {e}")
+    logger.error("failed to fetch user attributes", exception=str(e))
     return {"user_attributes": {}}
 
 # バリデーション: HTTPExceptionで返却
 if not re.match(r"^[a-zA-Z0-9]{1,64}$", acid):
     raise HTTPException(status_code=422, detail="acid must be alphanumeric and between 1 and 64 characters")
 ```
+
+**structlog のログ出力規約**:
+- f-string ではなくキーワード引数でコンテキストを渡す（JSON出力時のパース可能性のため）
+- `structlog.get_logger()` でロガーを取得
+- `structlog.contextvars.bind_contextvars()` で acid 等のリクエストスコープ情報をバインド
 
 ### インターフェース分離パターン
 

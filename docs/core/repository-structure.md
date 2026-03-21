@@ -86,6 +86,7 @@ FirstMessages/
 - `decide_next_node.py`: 条件分岐ルーティング関数（`decide_after_llm_eval`, `decide_after_guardrails`）を提供するモジュール（グラフノードではない）
 - `apply_guardrails.py`: ガードレール適用ノード
 - `load_preset_first_messages.py`: プリセットメッセージ読み込みノード
+- `next_round.py`: リトライ時の累積メッセージ更新・再生成ループノード
 - `close_node.py`: 終了処理ノード（メタデータ付与）
 - `fail_node.py`: エラー終了ノード
 
@@ -118,8 +119,9 @@ FirstMessages/
 
 #### 共通ファイル
 
-- `main.py`: FastAPI アプリケーション初期化・ルーター登録
-- `config.py`: `Settings` クラス（pydantic-settings による環境変数読み込み）
+- `main.py`: FastAPI アプリケーション初期化・ルーター登録・ログ初期化
+- `config.py`: `Settings` クラス（pydantic-settings による環境変数読み込み、`LOG_LEVEL`/`LOG_FORMAT` を含む）
+- `logging_config.py`: structlog 初期化設定（`setup_logging()`）
 - `dependencies.py`: FastAPI 依存性注入（`validate_acid`）
 - `first_messages.py`: グラフ実行ラッパー（`make_first_message_json`）
 
@@ -147,7 +149,8 @@ tests/
 ├── test_dynamo.py           # DynamoDB操作テスト
 ├── test_init_dynamodb.py    # DynamoDB初期化テスト
 ├── test_llm_client.py       # LLMクライアント・ファクトリテスト
-└── test_next_round_retry.py # リトライフロー統合テスト
+├── test_next_round_retry.py # リトライフロー統合テスト
+└── test_logging_config.py   # ログ設定テスト（setup_logging、Config設定値）
 ```
 
 **命名規則**:

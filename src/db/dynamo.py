@@ -1,16 +1,17 @@
 from __future__ import annotations
 
-import logging
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import boto3
+import structlog
 from boto3.dynamodb.conditions import Attr, Key
 
 from src.api.v1.config import settings
 from src.api.v1.services.constants import NON_REALTIME_TTL_SECONDS, REALTIME_TTL_SECONDS
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 def get_dynamodb_resource() -> Any:
@@ -44,6 +45,7 @@ def get_table(dynamodb: Any = None) -> Any:
 
 
 def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = None) -> None:
+    start = time.perf_counter()
     table = get_table(dynamodb)
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
@@ -66,11 +68,14 @@ def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = Non
                     "expire_at": expire_datetime.isoformat(),
                 }
             )
+    elapsed_ms = round((time.perf_counter() - start) * 1000)
+    logger.info("dynamo_put_messages", acid=acid, count=len(messages), ttl_seconds=ttl_seconds, elapsed_ms=elapsed_ms)
 
 
 def get_messages_by_acid(
     acid: str, status_filter: list[int] | None = None, dynamodb: Any = None
 ) -> list[dict[str, Any]]:
+    start = time.perf_counter()
     table = get_table(dynamodb)
     kwargs: dict[str, Any] = {"KeyConditionExpression": Key("acid").eq(acid)}
     if status_filter is not None:
@@ -85,6 +90,7 @@ def get_messages_by_acid(
     items: list[dict[str, Any]] = response.get("Items", [])
     now = datetime.now(timezone.utc)
     filtered: list[dict[str, Any]] = []
+    expired_count = 0
     for item in items:
         expire_at_str = item.get("expire_at")
         if expire_at_str is None:
@@ -94,13 +100,20 @@ def get_messages_by_acid(
             expire_at = datetime.fromisoformat(expire_at_str)
             if expire_at > now:
                 filtered.append(item)
+            else:
+                expired_count += 1
         except (ValueError, TypeError):
-            logger.warning("Invalid expire_at value: %s", expire_at_str)
+            logger.warning("dynamo_invalid_expire_at", acid=acid, expire_at=expire_at_str)
             filtered.append(item)
+    if expired_count > 0:
+        logger.warning("dynamo_expired_filtered", acid=acid, filtered_count=expired_count)
+    elapsed_ms = round((time.perf_counter() - start) * 1000)
+    logger.info("dynamo_get_messages", acid=acid, count=len(filtered), elapsed_ms=elapsed_ms)
     return filtered
 
 
 def update_message_status(acid: str, message_id: str, new_status: int, dynamodb: Any = None) -> None:
+    start = time.perf_counter()
     table = get_table(dynamodb)
     table.update_item(
         Key={"acid": acid, "message_id": message_id},
@@ -108,6 +121,8 @@ def update_message_status(acid: str, message_id: str, new_status: int, dynamodb:
         ExpressionAttributeNames={"#s": "status"},
         ExpressionAttributeValues={":val": new_status},
     )
+    elapsed_ms = round((time.perf_counter() - start) * 1000)
+    logger.info("dynamo_update_status", acid=acid, message_id=message_id, new_status=new_status, elapsed_ms=elapsed_ms)
 
 
 def count_inventory(acid: str, dynamodb: Any = None) -> dict[str, Any]:

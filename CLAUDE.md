@@ -31,6 +31,7 @@ uv run mypy .
 
 ### Key Directories
 - `src/api/v1/`: API v1 のソースコード
+  - `logging_config.py`: structlog 初期化設定（`LOG_LEVEL`/`LOG_FORMAT` 環境変数で制御）
   - `router/`: ルーティング層
   - `services/`: ビジネスロジック層
     - `state.py`: グラフの状態定義（`FirstMessageState`）
