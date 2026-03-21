@@ -205,7 +205,7 @@
   - [x] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認（115件全パス）
   - [x] Router 内にビジネスロジック（容量計算、在庫判定）が残っていないことを確認
   - [x] `phases/phase-3-integration/` に`src/` と `tests/` のスナップショットを保存
-  - [ ] git commit + tag `phase-3-integration` を付与
+  - [x] git commit + tag `phase-3-integration` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ4に進むこと**
 
@@ -214,25 +214,26 @@
 
 ## フェーズ4: 全体最適化
 
-- [ ] テスト補強・カバレッジ目標達成
-  - [ ] Phase 1/3 で追加済みのテストを見直し、不足があれば補強
-  - [ ] 統合テストの補強（必要に応じて）
+- [x] テスト補強・カバレッジ目標達成
+  - [x] Phase 1/3 で追加済みのテストを見直し、不足があれば補強
+  - [x] 統合テストの補強（必要に応じて）
+  - [x] 不要な `first_messages.py`（旧ラッパー、カバレッジ0%）を削除
 
-- [ ] ノード整理とグラフ構造の最適化
-  - [ ] グラフノード `parse_for_prompt` を各 `SourceGateway` 実装の `parse_for_prompt()` メソッド呼び出しに切替
-  - [ ] 切替後、不要になったノードロジックがあれば整理
+- [x] ノード整理とグラフ構造の最適化
+  - [x] グラフノード `parse_for_prompt` を各 `SourceGateway` 実装の `parse_for_prompt()` メソッド呼び出しに切替
+  - [x] 切替後、不要になったノードロジックがあれば整理
 
-- [ ] ソース追加パターンの定型化
-  - [ ] 既存の `UserAttributesClient` を `SourceGateway` アダプターとして接続
-  - [ ] 既存の `LongtermMemoryClient` を `SourceGateway` アダプターとして接続
-  - [ ] `graph.py` のノード追加パターンがSourceGateway準拠であることを確認
+- [x] ソース追加パターンの定型化
+  - [x] 既存の `UserAttributesClient` を `SourceGateway` アダプターとして接続
+  - [x] 既存の `LongtermMemoryClient` を `SourceGateway` アダプターとして接続
+  - [x] `graph.py` のノード追加パターンがSourceGateway準拠であることを確認
 
-- [ ] Phase 4 検証
-  - [ ] `uv run pytest` で全テストがパスすることを確認
-  - [ ] `uv run pytest --cov=src` でカバレッジ 80% 以上を確認
-  - [ ] `uv run ruff check .` でリントエラー0件を確認
-  - [ ] `uv run mypy .` で型エラー0件を確認
-  - [ ] `phases/phase-4-optimization/` に`src/` と `tests/` のスナップショットを保存
+- [x] Phase 4 検証
+  - [x] `uv run pytest` で全テストがパスすることを確認（115件全パス）
+  - [x] `uv run pytest --cov=src` でカバレッジ 80% 以上を確認（89%達成）
+  - [x] `uv run ruff check .` でリントエラー0件を確認
+  - [x] `uv run mypy .` で型エラー0件を確認
+  - [x] `phases/phase-4-optimization/` に`src/` と `tests/` のスナップショットを保存
   - [ ] git commit + tag `phase-4-optimization` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ5に進むこと**
