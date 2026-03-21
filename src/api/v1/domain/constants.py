@@ -1,5 +1,8 @@
 INVENTORY_LIMIT = 6
 
+REALTIME_TTL_SECONDS = 7200
+NON_REALTIME_TTL_SECONDS = 604800
+
 SYSTEM_PROMPT = """あなたはマッチングアプリのファーストメッセージ生成AIです。
 ユーザーの属性と過去の会話記録を元に、相手に送る最初のメッセージを5件生成してください。
 

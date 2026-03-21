@@ -4,13 +4,13 @@ import ollama
 import structlog
 
 from src.api.v1.config import settings
-from src.api.v1.infra.llm.llm_client_interface import LlmClientInterface
+from src.api.v1.domain.gateways.llm_gateway import LlmGateway
 from src.api.v1.domain.constants import SYSTEM_PROMPT
 
 logger = structlog.get_logger()
 
 
-class LlmClientOllama(LlmClientInterface):
+class LlmClientOllama(LlmGateway):
     def generate_messages(self, prompt: str) -> str:
         logger.debug("llm_request", provider="ollama", model=settings.ollama_model, prompt=prompt)
         start = time.perf_counter()

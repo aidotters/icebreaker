@@ -77,12 +77,12 @@ class TestCountInventory:
         ]
         save_messages("acid1", messages, dynamodb_resource)
         inventory = count_inventory("acid1", dynamodb=dynamodb_resource)
-        assert inventory["realtime"] == 2
-        assert inventory["non_realtime"] == 2
-        assert inventory["total"] == 4
+        assert inventory.realtime_count == 2
+        assert inventory.non_realtime_count == 2
+        assert inventory.total == 4
 
     def test_empty_inventory(self, dynamodb_resource):
         inventory = count_inventory("nonexistent", dynamodb=dynamodb_resource)
-        assert inventory["total"] == 0
-        assert inventory["realtime"] == 0
-        assert inventory["non_realtime"] == 0
+        assert inventory.total == 0
+        assert inventory.realtime_count == 0
+        assert inventory.non_realtime_count == 0

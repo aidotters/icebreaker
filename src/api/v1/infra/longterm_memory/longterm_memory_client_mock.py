@@ -2,13 +2,13 @@ import time
 
 import structlog
 
-from src.api.v1.infra.longterm_memory.longterm_memory_client_interface import LongtermMemoryClientInterface
+from src.api.v1.domain.gateways.source_gateway import SourceGateway
 
 logger = structlog.get_logger()
 
 
-class LongtermMemoryClientMock(LongtermMemoryClientInterface):
-    def get_memory(self, acid: str) -> dict:
+class LongtermMemoryClientMock(SourceGateway):
+    def fetch(self, acid: str) -> dict:
         start = time.perf_counter()
         result = {
             "memories": [
@@ -22,3 +22,14 @@ class LongtermMemoryClientMock(LongtermMemoryClientInterface):
             "longterm_memory_response", source="mock", memory_count=len(result["memories"]), elapsed_ms=elapsed_ms
         )
         return result
+
+    def parse_for_prompt(self, data: dict) -> str:
+        parts = []
+        parts.append("\n## 過去の会話記録")
+        memory_list = data.get("memories", [])
+        if memory_list:
+            for mem in memory_list:
+                parts.append(f"- [{mem.get('topic', '')}] {mem.get('content', '')}")
+        else:
+            parts.append("- 会話記録なし")
+        return "\n".join(parts)

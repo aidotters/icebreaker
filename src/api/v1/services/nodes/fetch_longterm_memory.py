@@ -14,7 +14,7 @@ def fetch_longterm_memory(state: FirstMessageState) -> dict:
     start = time.perf_counter()
     try:
         client = get_longterm_memory_client()
-        memory = client.get_memory(state.acid)
+        memory = client.fetch(state.acid)
         elapsed_ms = round((time.perf_counter() - start) * 1000)
         memory_count = len(memory.get("memories", []))
         log.info("node_completed", elapsed_ms=elapsed_ms, memory_count=memory_count)

@@ -472,6 +472,6 @@ class TestCountInventoryTTL:
             }
         )
         result = count_inventory("user1", dynamodb=dynamodb_resource)
-        assert result["total"] == 1
-        assert result["non_realtime"] == 1
-        assert result["realtime"] == 0
+        assert result.total == 1
+        assert result.non_realtime_count == 1
+        assert result.realtime_count == 0

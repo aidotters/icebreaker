@@ -4,13 +4,13 @@ import structlog
 from google import genai
 
 from src.api.v1.config import settings
-from src.api.v1.infra.llm.llm_client_interface import LlmClientInterface
+from src.api.v1.domain.gateways.llm_gateway import LlmGateway
 from src.api.v1.domain.constants import SYSTEM_PROMPT
 
 logger = structlog.get_logger()
 
 
-class LlmClientGemini(LlmClientInterface):
+class LlmClientGemini(LlmGateway):
     def generate_messages(self, prompt: str) -> str:
         logger.debug("llm_request", provider="gemini", model="gemini-2.5-flash", prompt=prompt)
         start = time.perf_counter()

@@ -9,7 +9,8 @@ import structlog
 from boto3.dynamodb.conditions import Attr, Key
 
 from src.api.v1.config import settings
-from src.api.v1.services.constants import NON_REALTIME_TTL_SECONDS, REALTIME_TTL_SECONDS
+from src.api.v1.domain.constants import NON_REALTIME_TTL_SECONDS, REALTIME_TTL_SECONDS
+from src.api.v1.domain.value_objects.inventory import Inventory
 
 logger = structlog.get_logger()
 
@@ -44,6 +45,11 @@ def get_table(dynamodb: Any = None) -> Any:
     return dynamodb.Table(settings.dynamodb_table_name)
 
 
+def _calc_ttl(expire_at: str) -> int:
+    """expire_at ISO 8601 文字列を epoch int に変換する"""
+    return int(datetime.fromisoformat(expire_at).timestamp())
+
+
 def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = None) -> None:
     start = time.perf_counter()
     table = get_table(dynamodb)
@@ -53,7 +59,7 @@ def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = Non
         for msg in messages:
             is_realtime = msg.get("realtime", False)
             ttl_seconds = REALTIME_TTL_SECONDS if is_realtime else NON_REALTIME_TTL_SECONDS
-            expire_datetime = now + timedelta(seconds=ttl_seconds)
+            expire_at = (now + timedelta(seconds=ttl_seconds)).isoformat()
             batch.put_item(
                 Item={
                     "acid": acid,
@@ -64,12 +70,12 @@ def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = Non
                     "category": msg.get("category", ""),
                     "realtime": is_realtime,
                     "created_at": now_iso,
-                    "ttl": int(expire_datetime.timestamp()),
-                    "expire_at": expire_datetime.isoformat(),
+                    "ttl": _calc_ttl(expire_at),
+                    "expire_at": expire_at,
                 }
             )
     elapsed_ms = round((time.perf_counter() - start) * 1000)
-    logger.info("dynamo_put_messages", acid=acid, count=len(messages), ttl_seconds=ttl_seconds, elapsed_ms=elapsed_ms)
+    logger.info("dynamo_put_messages", acid=acid, count=len(messages), elapsed_ms=elapsed_ms)
 
 
 def get_messages_by_acid(
@@ -125,13 +131,8 @@ def update_message_status(acid: str, message_id: str, new_status: int, dynamodb:
     logger.info("dynamo_update_status", acid=acid, message_id=message_id, new_status=new_status, elapsed_ms=elapsed_ms)
 
 
-def count_inventory(acid: str, dynamodb: Any = None) -> dict[str, Any]:
+def count_inventory(acid: str, dynamodb: Any = None) -> Inventory:
     items = get_messages_by_acid(acid, status_filter=[0, 1], dynamodb=dynamodb)
     realtime_count = sum(1 for item in items if item.get("realtime") is True)
     non_realtime_count = sum(1 for item in items if item.get("realtime") is not True)
-    return {
-        "realtime": realtime_count,
-        "non_realtime": non_realtime_count,
-        "total": len(items),
-        "items": items,
-    }
+    return Inventory(realtime_count=realtime_count, non_realtime_count=non_realtime_count)

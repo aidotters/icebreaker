@@ -22,7 +22,7 @@ def generate_messages(acid: str = Depends(validate_acid)) -> dict[str, object]:
 
         inventory = count_inventory(acid)
 
-        if inventory["realtime"] > INVENTORY_LIMIT and inventory["non_realtime"] > INVENTORY_LIMIT:
+        if inventory.realtime_count > INVENTORY_LIMIT and inventory.non_realtime_count > INVENTORY_LIMIT:
             elapsed_ms = round((time.perf_counter() - start) * 1000)
             logger.info("request_completed", status_code=200, elapsed_ms=elapsed_ms, skipped=True)
             return {"messages": [], "skipped": True, "reason": "inventory full"}
@@ -38,10 +38,7 @@ def generate_messages(acid: str = Depends(validate_acid)) -> dict[str, object]:
         realtime_msgs = [m for m in messages if m.get("realtime") is True]
         non_realtime_msgs = [m for m in messages if m.get("realtime") is not True]
 
-        realtime_capacity = max(0, INVENTORY_LIMIT - current_inventory["realtime"])
-        non_realtime_capacity = max(0, INVENTORY_LIMIT - current_inventory["non_realtime"])
-
-        msgs_to_save = realtime_msgs[:realtime_capacity] + non_realtime_msgs[:non_realtime_capacity]
+        msgs_to_save = realtime_msgs[: current_inventory.realtime_capacity] + non_realtime_msgs[: current_inventory.non_realtime_capacity]
 
         if msgs_to_save:
             save_messages(acid, msgs_to_save)

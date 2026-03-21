@@ -96,59 +96,63 @@
   - [x] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認
   - [x] `infra/` → `services/` の逆依存インポートがゼロであることを grep で確認
   - [x] `phases/phase-1-domain/` に`src/` と `tests/` のスナップショットを保存
-  - [ ] git commit + tag `phase-1-domain` を付与
+  - [x] git commit + tag `phase-1-domain` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ2に進むこと**
 
 ## フェーズ2: Repository/Gateway インターフェース定義
 
-- [ ] Gateway ディレクトリ構造の作成
-  - [ ] `src/api/v1/domain/gateways/__init__.py` を作成
+- [x] Gateway ディレクトリ構造の作成
+  - [x] `src/api/v1/domain/gateways/__init__.py` を作成
 
-- [ ] SourceGateway インターフェース定義と既存インターフェース統一
-  - [ ] `src/api/v1/domain/gateways/source_gateway.py` に `SourceGateway(ABC)` を定義
-  - [ ] `fetch(acid: str) -> dict` 抽象メソッド
-  - [ ] `parse_for_prompt(data: dict) -> str` 抽象メソッド
-  - [ ] `UserAttributesClient` の基底クラスを `SourceGateway` に変更、`get_attributes()` → `fetch()` にリネーム
-  - [ ] `LongtermMemoryClient` の基底クラスを `SourceGateway` に変更、`get_memory()` → `fetch()` にリネーム
-  - [ ] 各実装に `parse_for_prompt()` を追加（既存ノードの parse 処理を移植）。※ グラフノード `parse_for_prompt` の既存ロジックはそのまま残す（ノードからの呼び出し切替は Phase 4 で実施）
-  - [ ] `UserAttributesClientInterface` / `LongtermMemoryClientInterface` を廃止
-  - [ ] 旧インターフェースの参照箇所（factory.py、ノード等）を更新
+- [x] SourceGateway インターフェース定義と既存インターフェース統一
+  - [x] `src/api/v1/domain/gateways/source_gateway.py` に `SourceGateway(ABC)` を定義
+  - [x] `fetch(acid: str) -> dict` 抽象メソッド
+  - [x] `parse_for_prompt(data: dict) -> str` 抽象メソッド
+  - [x] `UserAttributesClient` の基底クラスを `SourceGateway` に変更、`get_attributes()` → `fetch()` にリネーム
+  - [x] `LongtermMemoryClient` の基底クラスを `SourceGateway` に変更、`get_memory()` → `fetch()` にリネーム
+  - [x] 各実装に `parse_for_prompt()` を追加（既存ノードの parse 処理を移植）。※ グラフノード `parse_for_prompt` の既存ロジックはそのまま残す（ノードからの呼び出し切替は Phase 4 で実施）
+  - [x] `UserAttributesClientInterface` / `LongtermMemoryClientInterface` を廃止
+  - [x] 旧インターフェースの参照箇所（factory.py、ノード等）を更新
 
-- [ ] LlmGateway インターフェース定義と既存インターフェース統一
-  - [ ] `src/api/v1/domain/gateways/llm_gateway.py` に `LlmGateway(ABC)` を定義
-  - [ ] `generate_messages(prompt: str) -> str` 抽象メソッド
-  - [ ] `LlmClientOllama` / `LlmClientGemini` の基底クラスを `LlmGateway` に変更
-  - [ ] `LlmClientInterface`（`infra/llm/llm_client_interface.py`）を廃止
-  - [ ] 旧インターフェースの参照箇所（factory.py 等）を更新
+- [x] LlmGateway インターフェース定義と既存インターフェース統一
+  - [x] `src/api/v1/domain/gateways/llm_gateway.py` に `LlmGateway(ABC)` を定義
+  - [x] `generate_messages(prompt: str) -> str` 抽象メソッド
+  - [x] `LlmClientOllama` / `LlmClientGemini` の基底クラスを `LlmGateway` に変更
+  - [x] `LlmClientInterface`（`infra/llm/llm_client_interface.py`）を廃止
+  - [x] 旧インターフェースの参照箇所（factory.py 等）を更新
 
 - [x] ~~GuardrailGateway インターフェース定義~~（実装方針変更により不要: ガードレールはグラフのリトライループと不可分であり、Use Case から呼ばれないためインターフェース定義に利用箇所がない）
 
-- [ ] MessageRepository インターフェース定義
-  - [ ] `src/api/v1/domain/gateways/message_repository.py` に `MessageRepository(ABC)` を定義
-  - [ ] `save_messages`, `get_messages`, `count_inventory`, `update_status` 抽象メソッド
+- [x] MessageRepository インターフェース定義
+  - [x] `src/api/v1/domain/gateways/message_repository.py` に `MessageRepository(ABC)` を定義
+  - [x] `save_messages`, `get_messages`, `count_inventory`, `update_status` 抽象メソッド
 
-- [ ] TTL 関連ドメイン定数の移動
-  - [ ] `REALTIME_TTL_SECONDS` / `NON_REALTIME_TTL_SECONDS` を `services/constants.py` から `domain/constants.py` に移動（Use Case の `_to_entity()` が `expire_at` 算出時に使用するため）
-  - [ ] `services/constants.py` および `dynamo.py`、テストファイル等の利用箇所のインポートを `domain/constants.py` に変更
+- [x] TTL 関連ドメイン定数の移動
+  - [x] `REALTIME_TTL_SECONDS` / `NON_REALTIME_TTL_SECONDS` を `services/constants.py` から `domain/constants.py` に移動（Use Case の `_to_entity()` が `expire_at` 算出時に使用するため）
+  - [x] `services/constants.py` および `dynamo.py`、テストファイル等の利用箇所のインポートを `domain/constants.py` に変更
 
-- [ ] TTL 計算ロジックの関数分離
-  - [ ] `dynamo.py` 内に `_calc_ttl(expire_at: str) -> int` 関数を新設（`expire_at` ISO 8601 文字列 → epoch int 変換）
-  - [ ] `save_messages` 内の `now + timedelta(seconds=ttl_seconds)` による直接 TTL 計算を廃止し、dict 内の既存 `expire_at` から `_calc_ttl()` で `ttl` を算出する形に変更
-  - [ ] ※ Phase 2 時点では `save_messages` の入力は引き続き dict。Entity 入力化は Phase 3 で実施
+- [x] TTL 計算ロジックの関数分離
+  - [x] `dynamo.py` 内に `_calc_ttl(expire_at: str) -> int` 関数を新設（`expire_at` ISO 8601 文字列 → epoch int 変換）
+  - [x] `save_messages` 内の `now + timedelta(seconds=ttl_seconds)` による直接 TTL 計算を廃止し、dict 内の既存 `expire_at` から `_calc_ttl()` で `ttl` を算出する形に変更
+  - [x] ※ Phase 2 時点では `save_messages` の入力は引き続き dict。Entity 入力化は Phase 3 で実施
 
-- [ ] 在庫カウントのドメイン化
-  - [ ] `dynamo.py` の `count_inventory` が `Inventory` Value Object を返すように変更
-  - [ ] Router 内の在庫計算コード（`max(0, INVENTORY_LIMIT - ...)` の3箇所）が `Inventory` のプロパティを使用するように変更
+- [x] 在庫カウントのドメイン化
+  - [x] `dynamo.py` の `count_inventory` が `Inventory` Value Object を返すように変更
+  - [x] Router 内の在庫計算コード（`max(0, INVENTORY_LIMIT - ...)` の3箇所）が `Inventory` のプロパティを使用するように変更
 
-- [ ] Phase 2 検証
-  - [ ] `uv run ruff check .` でリントエラー0件を確認
-  - [ ] `uv run mypy .` で型エラー0件を確認
-  - [ ] `uv run pytest` で既存テストが全パスすることを確認
-  - [ ] `phases/phase-2-interfaces/` に`src/` と `tests/` のスナップショットを保存
+- [x] Phase 2 検証
+  - [x] `uv run ruff check .` でリントエラー0件を確認
+  - [x] `uv run mypy .` で型エラー0件を確認
+  - [x] `uv run pytest` で既存テストが全パスすることを確認
+  - [x] `phases/phase-2-interfaces/` に`src/` と `tests/` のスナップショットを保存
   - [ ] git commit + tag `phase-2-interfaces` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ3に進むこと**
+
+**📝 フェーズ3への申し送り:**
+- `count_inventory()` が `Inventory` VO を返すようになったため、Use Case で直接使用可能
+- `services/constants.py` の TTL 定数は re-export として残してあり既存参照の互換性を維持。Phase 3 の Use Case は `domain/constants.py` から直接インポートすること
 
 ## フェーズ3: Router→Domain 接続
 

@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 from src.api.v1.infra.llm.llm_client_gemini import LlmClientGemini
-from src.api.v1.infra.llm.llm_client_interface import LlmClientInterface
+from src.api.v1.domain.gateways.llm_gateway import LlmGateway
 from src.api.v1.infra.llm.llm_client_ollama import LlmClientOllama
 
 
@@ -55,8 +55,8 @@ class TestLlmClientGemini:
             mock_client.models.generate_content.assert_called_once()
 
     def test_gemini_implements_interface(self):
-        """LlmClientInterfaceを実装している"""
-        assert issubclass(LlmClientGemini, LlmClientInterface)
+        """LlmGatewayを実装している"""
+        assert issubclass(LlmClientGemini, LlmGateway)
 
 
 class TestLlmClientOllama:
@@ -78,8 +78,8 @@ class TestLlmClientOllama:
             mock_client.chat.assert_called_once()
 
     def test_ollama_implements_interface(self):
-        """LlmClientInterfaceを実装している"""
-        assert issubclass(LlmClientOllama, LlmClientInterface)
+        """LlmGatewayを実装している"""
+        assert issubclass(LlmClientOllama, LlmGateway)
 
 
 class TestMakeFirstMessagesAllUsesFactory:
