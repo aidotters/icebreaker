@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 import boto3
@@ -9,7 +9,7 @@ import structlog
 from boto3.dynamodb.conditions import Attr, Key
 
 from src.api.v1.config import settings
-from src.api.v1.domain.constants import NON_REALTIME_TTL_SECONDS, REALTIME_TTL_SECONDS
+from src.api.v1.domain.entities.first_message import FirstMessage
 from src.api.v1.domain.value_objects.inventory import Inventory
 
 logger = structlog.get_logger()
@@ -50,28 +50,23 @@ def _calc_ttl(expire_at: str) -> int:
     return int(datetime.fromisoformat(expire_at).timestamp())
 
 
-def save_messages(acid: str, messages: list[dict[str, Any]], dynamodb: Any = None) -> None:
+def save_messages(acid: str, messages: list[FirstMessage], dynamodb: Any = None) -> None:
     start = time.perf_counter()
     table = get_table(dynamodb)
-    now = datetime.now(timezone.utc)
-    now_iso = now.isoformat()
     with table.batch_writer() as batch:
         for msg in messages:
-            is_realtime = msg.get("realtime", False)
-            ttl_seconds = REALTIME_TTL_SECONDS if is_realtime else NON_REALTIME_TTL_SECONDS
-            expire_at = (now + timedelta(seconds=ttl_seconds)).isoformat()
             batch.put_item(
                 Item={
                     "acid": acid,
-                    "message_id": msg["message_id"],
-                    "message": msg["message"],
-                    "source": msg.get("source", "llm"),
-                    "status": msg.get("status", 0),
-                    "category": msg.get("category", ""),
-                    "realtime": is_realtime,
-                    "created_at": now_iso,
-                    "ttl": _calc_ttl(expire_at),
-                    "expire_at": expire_at,
+                    "message_id": msg.message_id,
+                    "message": msg.message,
+                    "source": msg.source,
+                    "status": int(msg.status),
+                    "category": msg.category,
+                    "realtime": msg.realtime,
+                    "created_at": msg.created_at,
+                    "ttl": _calc_ttl(msg.expire_at),
+                    "expire_at": msg.expire_at,
                 }
             )
     elapsed_ms = round((time.perf_counter() - start) * 1000)

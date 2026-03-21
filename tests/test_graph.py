@@ -134,12 +134,12 @@ class TestGuardrails:
 
 
 class TestCloseNode:
-    def test_close_node_assigns_ids(self):
+    def test_close_node_assigns_source(self):
         state = FirstMessageState(messages=[{"message": "test", "realtime": False}])
         result = close_node(state)
-        assert "message_id" in result["messages"][0]
         assert result["messages"][0]["source"] == "llm"
-        assert result["messages"][0]["status"] == 0
+        assert "message_id" not in result["messages"][0]
+        assert "status" not in result["messages"][0]
 
 
 class TestGraphIntegration:

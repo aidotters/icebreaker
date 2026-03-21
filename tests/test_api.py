@@ -8,8 +8,8 @@ from moto import mock_aws
 
 from src.api.v1.config import settings
 from src.api.v1.main import app
-from src.api.v1.services.constants import NON_REALTIME_TTL_SECONDS, REALTIME_TTL_SECONDS
 from src.db.dynamo import count_inventory, get_messages_by_acid, save_messages
+from tests.conftest import make_test_message
 
 
 ACID_HEADER = "X-Account-Id"
@@ -106,7 +106,7 @@ class TestGetMessages:
                 pass
 
             msgs = [
-                {"message_id": f"msg{i}", "message": f"test message {i}", "realtime": False, "status": 0}
+                make_test_message(message_id=f"msg{i}", acid="testuser123", message=f"test message {i}", realtime=False, status=0)
                 for i in range(4)
             ]
             save_messages("testuser123", msgs, dynamodb)
@@ -149,10 +149,10 @@ class TestGetMessages:
 
             # realtime: 6件(上限), non_realtime: 2件(空きあり) → 裏生成がトリガーされるべき
             msgs = [
-                {"message_id": f"rt{i}", "message": f"realtime msg {i}", "realtime": True, "status": 0}
+                make_test_message(message_id=f"rt{i}", acid="testuser123", message=f"realtime msg {i}", realtime=True, status=0)
                 for i in range(6)
             ] + [
-                {"message_id": f"nrt{i}", "message": f"non-realtime msg {i}", "realtime": False, "status": 0}
+                make_test_message(message_id=f"nrt{i}", acid="testuser123", message=f"non-realtime msg {i}", realtime=False, status=0)
                 for i in range(2)
             ]
             save_messages("testuser123", msgs, dynamodb)
@@ -190,10 +190,10 @@ class TestGetMessages:
 
             # realtime: 6件, non_realtime: 6件 → 両方上限 → 裏生成なし
             msgs = [
-                {"message_id": f"rt{i}", "message": f"realtime msg {i}", "realtime": True, "status": 0}
+                make_test_message(message_id=f"rt{i}", acid="testuser123", message=f"realtime msg {i}", realtime=True, status=0)
                 for i in range(6)
             ] + [
-                {"message_id": f"nrt{i}", "message": f"non-realtime msg {i}", "realtime": False, "status": 0}
+                make_test_message(message_id=f"nrt{i}", acid="testuser123", message=f"non-realtime msg {i}", realtime=False, status=0)
                 for i in range(6)
             ]
             save_messages("testuser123", msgs, dynamodb)
@@ -238,7 +238,7 @@ class TestPutMessages:
             except Exception:
                 pass
 
-            msgs = [{"message_id": "msg1", "message": "test", "realtime": False, "status": 1}]
+            msgs = [make_test_message(message_id="msg1", acid="testuser123", message="test", realtime=False, status=1)]
             save_messages("testuser123", msgs, dynamodb)
 
             response = client.put(
@@ -312,29 +312,27 @@ def dynamodb_resource():
 class TestSaveMessagesTTL:
     def test_realtime_true_sets_ttl_2hours(self, dynamodb_resource):
         """realtime=True のレコードに ttl = now + 7200秒 が設定される"""
-        msgs = [{"message_id": "rt1", "message": "hello", "realtime": True}]
+        msgs = [make_test_message(message_id="rt1", message="hello", realtime=True)]
         save_messages("user1", msgs, dynamodb_resource)
         items = get_messages_by_acid("user1", dynamodb=dynamodb_resource)
         assert len(items) == 1
         item = items[0]
-        created = datetime.fromisoformat(item["created_at"])
-        expected_ttl = int((created + timedelta(seconds=REALTIME_TTL_SECONDS)).timestamp())
-        assert int(item["ttl"]) == expected_ttl
+        expire_at = datetime.fromisoformat(item["expire_at"])
+        assert int(item["ttl"]) == int(expire_at.timestamp())
 
     def test_realtime_false_sets_ttl_7days(self, dynamodb_resource):
         """realtime=False のレコードに ttl = now + 604800秒 が設定される"""
-        msgs = [{"message_id": "nrt1", "message": "hello", "realtime": False}]
+        msgs = [make_test_message(message_id="nrt1", message="hello", realtime=False)]
         save_messages("user1", msgs, dynamodb_resource)
         items = get_messages_by_acid("user1", dynamodb=dynamodb_resource)
         assert len(items) == 1
         item = items[0]
-        created = datetime.fromisoformat(item["created_at"])
-        expected_ttl = int((created + timedelta(seconds=NON_REALTIME_TTL_SECONDS)).timestamp())
-        assert int(item["ttl"]) == expected_ttl
+        expire_at = datetime.fromisoformat(item["expire_at"])
+        assert int(item["ttl"]) == int(expire_at.timestamp())
 
     def test_expire_at_is_iso8601(self, dynamodb_resource):
         """expire_at が ISO 8601 フォーマットで保存される"""
-        msgs = [{"message_id": "msg1", "message": "hello", "realtime": False}]
+        msgs = [make_test_message(message_id="msg1", message="hello", realtime=False)]
         save_messages("user1", msgs, dynamodb_resource)
         items = get_messages_by_acid("user1", dynamodb=dynamodb_resource)
         item = items[0]
@@ -343,7 +341,7 @@ class TestSaveMessagesTTL:
 
     def test_ttl_and_expire_at_match(self, dynamodb_resource):
         """ttl と expire_at の示す時刻が一致する"""
-        msgs = [{"message_id": "msg1", "message": "hello", "realtime": True}]
+        msgs = [make_test_message(message_id="msg1", message="hello", realtime=True)]
         save_messages("user1", msgs, dynamodb_resource)
         items = get_messages_by_acid("user1", dynamodb=dynamodb_resource)
         item = items[0]

@@ -146,7 +146,7 @@
   - [x] `uv run mypy .` で型エラー0件を確認
   - [x] `uv run pytest` で既存テストが全パスすることを確認
   - [x] `phases/phase-2-interfaces/` に`src/` と `tests/` のスナップショットを保存
-  - [ ] git commit + tag `phase-2-interfaces` を付与
+  - [x] git commit + tag `phase-2-interfaces` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ3に進むこと**
 
@@ -156,58 +156,61 @@
 
 ## フェーズ3: Router→Domain 接続
 
-- [ ] Use Case ディレクトリ構造の作成
-  - [ ] `src/api/v1/domain/use_cases/__init__.py` を作成
+- [x] Use Case ディレクトリ構造の作成
+  - [x] `src/api/v1/domain/use_cases/__init__.py` を作成
 
-- [ ] GenerateFirstMessages Use Case の定義（POST 用）
-  - [ ] `src/api/v1/domain/use_cases/generate_first_messages.py` に Use Case クラスを定義
-  - [ ] 在庫確認 → グラフ実行 → FirstMessageState→FirstMessage 変換 → 容量内のみ保存のフローを実装
-  - [ ] 在庫容量計算を `Inventory` Value Object に委譲
+- [x] GenerateFirstMessages Use Case の定義（POST 用）
+  - [x] `src/api/v1/domain/use_cases/generate_first_messages.py` に Use Case クラスを定義
+  - [x] 在庫確認 → グラフ実行 → FirstMessageState→FirstMessage 変換 → 容量内のみ保存のフローを実装
+  - [x] 在庫容量計算を `Inventory` Value Object に委譲
 
-- [ ] GetFirstMessages Use Case の定義（GET 用）
-  - [ ] `src/api/v1/domain/use_cases/get_first_messages.py` に Use Case クラスと `GetMessagesResult` dataclass を定義
-  - [ ] `_select_messages()` メソッド: リアルタイム優先ソート（`realtime=True` → `False` の順、同一カテゴリ内は `created_at` 昇順）し先頭 count 件を返す
-  - [ ] 3分岐の実装:
-    - [ ] ストック < RETURN_COUNT → `GenerateFirstMessages` で同期生成 → `_select_messages()` で RETURN_COUNT 件を返却
-    - [ ] ストック >= RETURN_COUNT かつ `Inventory.needs_replenishment == True` → `_select_messages()` で返却 + `needs_background_generation = True`
-    - [ ] ストック >= RETURN_COUNT かつ `needs_replenishment == False` → `_select_messages()` で返却のみ
-  - [ ] ステータス更新（返却メッセージを DISPLAYED に変更）を Use Case 内で実行
+- [x] GetFirstMessages Use Case の定義（GET 用）
+  - [x] `src/api/v1/domain/use_cases/get_first_messages.py` に Use Case クラスと `GetMessagesResult` dataclass を定義
+  - [x] `_select_messages()` メソッド: リアルタイム優先ソート（`realtime=True` → `False` の順、同一カテゴリ内は `created_at` 昇順）し先頭 count 件を返す
+  - [x] 3分岐の実装:
+    - [x] ストック < RETURN_COUNT → `GenerateFirstMessages` で同期生成 → `_select_messages()` で RETURN_COUNT 件を返却
+    - [x] ストック >= RETURN_COUNT かつ `Inventory.needs_replenishment == True` → `_select_messages()` で返却 + `needs_background_generation = True`
+    - [x] ストック >= RETURN_COUNT かつ `needs_replenishment == False` → `_select_messages()` で返却のみ
+  - [x] ステータス更新（返却メッセージを DISPLAYED に変更）を Use Case 内で実行
 
-- [ ] close_node の縮小
-  - [ ] `close_node.py` から `message_id` 生成（`generate_message_id()`）を削除
-  - [ ] `close_node.py` から `status` 付与（`msg["status"] = 0`）を削除
-  - [ ] `close_node` は `message`, `realtime`, `category`, `source` のみを含む dict を返すことを確認
+- [x] close_node の縮小
+  - [x] `close_node.py` から `message_id` 生成（`generate_message_id()`）を削除
+  - [x] `close_node.py` から `status` 付与（`msg["status"] = 0`）を削除
+  - [x] `close_node` は `message`, `realtime`, `category`, `source` のみを含む dict を返すことを確認
 
-- [ ] `dynamo.py` の `save_messages` を Entity 入力化
-  - [ ] `save_messages` の引数を `list[dict]` から `list[FirstMessage]` に変更
-  - [ ] Entity の各フィールドから DynamoDB Item を構築する形に変更
-  - [ ] `expire_at` → `ttl` 変換に Phase 2 で作成した `_calc_ttl()` を使用
+- [x] `dynamo.py` の `save_messages` を Entity 入力化
+  - [x] `save_messages` の引数を `list[dict]` から `list[FirstMessage]` に変更
+  - [x] Entity の各フィールドから DynamoDB Item を構築する形に変更
+  - [x] `expire_at` → `ttl` 変換に Phase 2 で作成した `_calc_ttl()` を使用
 
-- [ ] Use Case 用 Factory 関数の追加
-  - [ ] `infra/factory.py` に `get_message_repository()` を追加
-  - [ ] `infra/factory.py` に `get_generate_use_case()` を追加
-  - [ ] `infra/factory.py` に `get_get_use_case()` を追加
+- [x] Use Case 用 Factory 関数の追加
+  - [x] `infra/factory.py` に `get_message_repository()` を追加
+  - [x] `infra/factory.py` に `get_generate_use_case()` を追加
+  - [x] `infra/factory.py` に `get_get_use_case()` を追加
 
-- [ ] Router のリファクタリング
-  - [ ] `first_message_generate.py`: 在庫容量計算・メッセージ保存ロジックを `GenerateFirstMessages` Use Case に移動。Router は Factory 経由で Use Case を取得し、呼び出し + HTTPレスポンス構築のみ
-  - [ ] `first_message.py`: 在庫チェック・3分岐判定・同期生成ロジックを `GetFirstMessages` Use Case に移動。Router は Factory 経由で Use Case を取得し、`GetMessagesResult` を受け取り、`needs_background_generation == True` の場合のみ `background_tasks.add_task()` を呼ぶ
-  - [ ] Router に在庫容量計算（`max(0, INVENTORY_LIMIT - ...)`）や在庫判定（`inventory["total"] < RETURN_COUNT`）が残っていないことを確認
+- [x] Router のリファクタリング
+  - [x] `first_message_generate.py`: 在庫容量計算・メッセージ保存ロジックを `GenerateFirstMessages` Use Case に移動。Router は Factory 経由で Use Case を取得し、呼び出し + HTTPレスポンス構築のみ
+  - [x] `first_message.py`: 在庫チェック・3分岐判定・同期生成ロジックを `GetFirstMessages` Use Case に移動。Router は Factory 経由で Use Case を取得し、`GetMessagesResult` を受け取り、`needs_background_generation == True` の場合のみ `background_tasks.add_task()` を呼ぶ
+  - [x] Router に在庫容量計算（`max(0, INVENTORY_LIMIT - ...)`）や在庫判定（`inventory["total"] < RETURN_COUNT`）が残っていないことを確認
 
-- [ ] Use Case のユニットテスト追加
-  - [ ] `tests/test_domain_use_cases.py`: GenerateFirstMessages の `_to_entity()` 変換テスト
-  - [ ] `tests/test_domain_use_cases.py`: GenerateFirstMessages の在庫容量に応じた保存件数制御テスト
-  - [ ] `tests/test_domain_use_cases.py`: GetFirstMessages の3分岐判定テスト
-  - [ ] `tests/test_domain_use_cases.py`: GetFirstMessages の `_select_messages()` ソート・選択テスト
+- [x] Use Case のユニットテスト追加
+  - [x] `tests/test_domain_use_cases.py`: GenerateFirstMessages の `_to_entity()` 変換テスト
+  - [x] `tests/test_domain_use_cases.py`: GenerateFirstMessages の在庫容量に応じた保存件数制御テスト
+  - [x] `tests/test_domain_use_cases.py`: GetFirstMessages の3分岐判定テスト
+  - [x] `tests/test_domain_use_cases.py`: GetFirstMessages の `_select_messages()` ソート・選択テスト
 
-- [ ] Phase 3 検証
-  - [ ] `uv run ruff check .` でリントエラー0件を確認
-  - [ ] `uv run mypy .` で型エラー0件を確認
-  - [ ] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認
-  - [ ] Router 内にビジネスロジック（容量計算、在庫判定）が残っていないことを確認
-  - [ ] `phases/phase-3-integration/` に`src/` と `tests/` のスナップショットを保存
+- [x] Phase 3 検証
+  - [x] `uv run ruff check .` でリントエラー0件を確認
+  - [x] `uv run mypy .` で型エラー0件を確認
+  - [x] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認（115件全パス）
+  - [x] Router 内にビジネスロジック（容量計算、在庫判定）が残っていないことを確認
+  - [x] `phases/phase-3-integration/` に`src/` と `tests/` のスナップショットを保存
   - [ ] git commit + tag `phase-3-integration` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ4に進むこと**
+
+**📝 フェーズ4への申し送り:**
+- `src/api/v1/first_messages.py`（旧ラッパー）はもう Router から参照されていない。Phase 4 のノード整理時に削除可能
 
 ## フェーズ4: 全体最適化
 

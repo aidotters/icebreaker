@@ -120,9 +120,9 @@ class TestCloseNodeWithAccumulated:
         result = close_node(state)
         assert len(result["messages"]) == 3
         for msg in result["messages"]:
-            assert "message_id" in msg
             assert "source" in msg
-            assert "status" in msg
+            assert "message_id" not in msg
+            assert "status" not in msg
 
     def test_empty_accumulated_preserves_existing_behavior(self):
         """accumulated_messages が空の場合は既存動作と同一"""
