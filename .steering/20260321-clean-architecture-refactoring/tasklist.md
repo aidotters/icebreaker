@@ -44,11 +44,11 @@
 
 ## フェーズ0: 原本保存
 
-- [ ] `phases/` ディレクトリ構造の作成
-  - [ ] `phases/phase-0-original/` を作成
-- [ ] 現行コードベースのスナップショット保存
-  - [ ] `src/`, `tests/`, `docs/`, `pyproject.toml` 等のプロジェクトファイル一式を `phases/phase-0-original/` にコピー（`.steering/`, `phases/`, `.git/` は除外）
-- [ ] git tag `phase-0-original` を付与
+- [x] `phases/` ディレクトリ構造の作成
+  - [x] `phases/phase-0-original/` を作成
+- [x] 現行コードベースのスナップショット保存
+  - [x] `src/` と `tests/` を `phases/phase-0-original/` にコピー
+- [ ] git commit + tag `phase-0-original` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ1に進むこと**
 
@@ -95,8 +95,8 @@
   - [ ] `uv run mypy .` で型エラー0件を確認
   - [ ] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認
   - [ ] `infra/` → `services/` の逆依存インポートがゼロであることを grep で確認
-  - [ ] `phases/phase-1-domain/` にプロジェクトファイル一式のスナップショットを保存（`.steering/`, `phases/`, `.git/` は除外）
-  - [ ] git tag `phase-1-domain` を付与
+  - [ ] `phases/phase-1-domain/` に`src/` と `tests/` のスナップショットを保存
+  - [ ] git commit + tag `phase-1-domain` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ2に進むこと**
 
@@ -141,8 +141,8 @@
   - [ ] `uv run ruff check .` でリントエラー0件を確認
   - [ ] `uv run mypy .` で型エラー0件を確認
   - [ ] `uv run pytest` で既存テストが全パスすることを確認
-  - [ ] `phases/phase-2-interfaces/` にプロジェクトファイル一式のスナップショットを保存（`.steering/`, `phases/`, `.git/` は除外）
-  - [ ] git tag `phase-2-interfaces` を付与
+  - [ ] `phases/phase-2-interfaces/` に`src/` と `tests/` のスナップショットを保存
+  - [ ] git commit + tag `phase-2-interfaces` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ3に進むこと**
 
@@ -196,8 +196,8 @@
   - [ ] `uv run mypy .` で型エラー0件を確認
   - [ ] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認
   - [ ] Router 内にビジネスロジック（容量計算、在庫判定）が残っていないことを確認
-  - [ ] `phases/phase-3-integration/` にプロジェクトファイル一式のスナップショットを保存（`.steering/`, `phases/`, `.git/` は除外）
-  - [ ] git tag `phase-3-integration` を付与
+  - [ ] `phases/phase-3-integration/` に`src/` と `tests/` のスナップショットを保存
+  - [ ] git commit + tag `phase-3-integration` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ4に進むこと**
 
@@ -221,8 +221,8 @@
   - [ ] `uv run pytest --cov=src` でカバレッジ 80% 以上を確認
   - [ ] `uv run ruff check .` でリントエラー0件を確認
   - [ ] `uv run mypy .` で型エラー0件を確認
-  - [ ] `phases/phase-4-optimization/` にプロジェクトファイル一式のスナップショットを保存（`.steering/`, `phases/`, `.git/` は除外）
-  - [ ] git tag `phase-4-optimization` を付与
+  - [ ] `phases/phase-4-optimization/` に`src/` と `tests/` のスナップショットを保存
+  - [ ] git commit + tag `phase-4-optimization` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ5に進むこと**
 
