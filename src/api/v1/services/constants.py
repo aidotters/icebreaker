@@ -1,6 +1,5 @@
 GENERATION_COUNT = 5
 RETURN_COUNT = 3
-INVENTORY_LIMIT = 6
 
 CATEGORIES = ["健康", "スポーツ", "音楽", "天気", "料理", "旅行", "映画", "趣味"]
 

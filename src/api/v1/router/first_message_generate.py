@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 
 from src.api.v1.dependencies import validate_acid
 from src.api.v1.first_messages import make_first_message_json
-from src.api.v1.services.constants import INVENTORY_LIMIT
+from src.api.v1.domain.constants import INVENTORY_LIMIT
 from src.db.dynamo import count_inventory, save_messages
 
 logger = structlog.get_logger()

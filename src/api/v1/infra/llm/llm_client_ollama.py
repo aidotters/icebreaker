@@ -5,7 +5,7 @@ import structlog
 
 from src.api.v1.config import settings
 from src.api.v1.infra.llm.llm_client_interface import LlmClientInterface
-from src.api.v1.services.llm_client import SYSTEM_PROMPT
+from src.api.v1.domain.constants import SYSTEM_PROMPT
 
 logger = structlog.get_logger()
 

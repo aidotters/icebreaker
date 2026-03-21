@@ -48,54 +48,54 @@
   - [x] `phases/phase-0-original/` を作成
 - [x] 現行コードベースのスナップショット保存
   - [x] `src/` と `tests/` を `phases/phase-0-original/` にコピー
-- [ ] git commit + tag `phase-0-original` を付与
+- [x] git commit + tag `phase-0-original` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ1に進むこと**
 
 ## フェーズ1: ドメイン層定義 + 逆依存解消
 
-- [ ] ドメイン層ディレクトリ構造の作成
-  - [ ] `src/api/v1/domain/__init__.py` を作成
-  - [ ] `src/api/v1/domain/entities/__init__.py` を作成
-  - [ ] `src/api/v1/domain/value_objects/__init__.py` を作成
-  - [ ] `src/api/v1/domain/constants.py` を作成
+- [x] ドメイン層ディレクトリ構造の作成
+  - [x] `src/api/v1/domain/__init__.py` を作成
+  - [x] `src/api/v1/domain/entities/__init__.py` を作成
+  - [x] `src/api/v1/domain/value_objects/__init__.py` を作成
+  - [x] `src/api/v1/domain/constants.py` を作成
 
-- [ ] Value Object: MessageStatus の定義
-  - [ ] `src/api/v1/domain/value_objects/message_status.py` に `MessageStatus(IntEnum)` を定義（`UNSELECTED=0`, `DISPLAYED=1`, `SELECTED=2`）
+- [x] Value Object: MessageStatus の定義
+  - [x] `src/api/v1/domain/value_objects/message_status.py` に `MessageStatus(IntEnum)` を定義（`UNSELECTED=0`, `DISPLAYED=1`, `SELECTED=2`）
 
-- [ ] Value Object: Inventory の定義
-  - [ ] `src/api/v1/domain/value_objects/inventory.py` に `@dataclass(frozen=True)` で `Inventory` を定義
-  - [ ] `realtime_count`, `non_realtime_count` プロパティ
-  - [ ] `realtime_capacity`, `non_realtime_capacity` 計算プロパティ
-  - [ ] `has_sufficient_stock(required)` メソッド
-  - [ ] `needs_replenishment` プロパティ（いずれかのカテゴリが `INVENTORY_LIMIT` 未満なら `True`）
+- [x] Value Object: Inventory の定義
+  - [x] `src/api/v1/domain/value_objects/inventory.py` に `@dataclass(frozen=True)` で `Inventory` を定義
+  - [x] `realtime_count`, `non_realtime_count` プロパティ
+  - [x] `realtime_capacity`, `non_realtime_capacity` 計算プロパティ
+  - [x] `has_sufficient_stock(required)` メソッド
+  - [x] `needs_replenishment` プロパティ（いずれかのカテゴリが `INVENTORY_LIMIT` 未満なら `True`）
 
-- [ ] Entity: FirstMessage の定義
-  - [ ] `src/api/v1/domain/entities/first_message.py` に `@dataclass` で `FirstMessage` を定義
-  - [ ] `message_id`, `acid`, `message`, `source`, `category`, `realtime`, `status`, `expire_at`, `created_at` フィールド
-  - [ ] `status` フィールドに `MessageStatus` 型を使用
+- [x] Entity: FirstMessage の定義
+  - [x] `src/api/v1/domain/entities/first_message.py` に `@dataclass` で `FirstMessage` を定義
+  - [x] `message_id`, `acid`, `message`, `source`, `category`, `realtime`, `status`, `expire_at`, `created_at` フィールド
+  - [x] `status` フィールドに `MessageStatus` 型を使用
 
-- [ ] ドメイン定数の移動
-  - [ ] `SYSTEM_PROMPT` を `services/llm_client.py` から `domain/constants.py` に移動
-  - [ ] `INVENTORY_LIMIT` を `services/constants.py` から `domain/constants.py` に移動（ドメイン層の Inventory VO が依存するため）
-  - [ ] `services/constants.py` の利用箇所のインポートを `domain/constants.py` に変更
+- [x] ドメイン定数の移動
+  - [x] `SYSTEM_PROMPT` を `services/llm_client.py` から `domain/constants.py` に移動
+  - [x] `INVENTORY_LIMIT` を `services/constants.py` から `domain/constants.py` に移動（ドメイン層の Inventory VO が依存するため）
+  - [x] `services/constants.py` の利用箇所のインポートを `domain/constants.py` に変更
 
-- [ ] SYSTEM_PROMPT 逆依存の解消
-  - [ ] `src/api/v1/services/llm_client.py` の import 先を `domain/constants.py` に変更
-  - [ ] `src/api/v1/infra/llm/llm_client_ollama.py` の import 先を `domain/constants.py` に変更
-  - [ ] `src/api/v1/infra/llm/llm_client_gemini.py` の import 先を `domain/constants.py` に変更
+- [x] SYSTEM_PROMPT 逆依存の解消
+  - [x] `src/api/v1/services/llm_client.py` の import 先を `domain/constants.py` に変更
+  - [x] `src/api/v1/infra/llm/llm_client_ollama.py` の import 先を `domain/constants.py` に変更
+  - [x] `src/api/v1/infra/llm/llm_client_gemini.py` の import 先を `domain/constants.py` に変更
 
-- [ ] Entity / Value Object のユニットテスト追加
-  - [ ] `tests/test_domain_value_objects.py`: MessageStatus の Enum 値一致・int 相互変換テスト
-  - [ ] `tests/test_domain_value_objects.py`: Inventory の容量計算・`has_sufficient_stock` 境界値・`needs_replenishment` 判定テスト
-  - [ ] `tests/test_domain_entities.py`: FirstMessage の生成・デフォルト値テスト
+- [x] Entity / Value Object のユニットテスト追加
+  - [x] `tests/test_domain_value_objects.py`: MessageStatus の Enum 値一致・int 相互変換テスト
+  - [x] `tests/test_domain_value_objects.py`: Inventory の容量計算・`has_sufficient_stock` 境界値・`needs_replenishment` 判定テスト
+  - [x] `tests/test_domain_entities.py`: FirstMessage の生成・デフォルト値テスト
 
-- [ ] Phase 1 検証
-  - [ ] `uv run ruff check .` でリントエラー0件を確認
-  - [ ] `uv run mypy .` で型エラー0件を確認
-  - [ ] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認
-  - [ ] `infra/` → `services/` の逆依存インポートがゼロであることを grep で確認
-  - [ ] `phases/phase-1-domain/` に`src/` と `tests/` のスナップショットを保存
+- [x] Phase 1 検証
+  - [x] `uv run ruff check .` でリントエラー0件を確認
+  - [x] `uv run mypy .` で型エラー0件を確認
+  - [x] `uv run pytest` で既存テスト＋新規テストが全パスすることを確認
+  - [x] `infra/` → `services/` の逆依存インポートがゼロであることを grep で確認
+  - [x] `phases/phase-1-domain/` に`src/` と `tests/` のスナップショットを保存
   - [ ] git commit + tag `phase-1-domain` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ2に進むこと**
@@ -127,6 +127,10 @@
 - [ ] MessageRepository インターフェース定義
   - [ ] `src/api/v1/domain/gateways/message_repository.py` に `MessageRepository(ABC)` を定義
   - [ ] `save_messages`, `get_messages`, `count_inventory`, `update_status` 抽象メソッド
+
+- [ ] TTL 関連ドメイン定数の移動
+  - [ ] `REALTIME_TTL_SECONDS` / `NON_REALTIME_TTL_SECONDS` を `services/constants.py` から `domain/constants.py` に移動（Use Case の `_to_entity()` が `expire_at` 算出時に使用するため）
+  - [ ] `services/constants.py` および `dynamo.py`、テストファイル等の利用箇所のインポートを `domain/constants.py` に変更
 
 - [ ] TTL 計算ロジックの関数分離
   - [ ] `dynamo.py` 内に `_calc_ttl(expire_at: str) -> int` 関数を新設（`expire_at` ISO 8601 文字列 → epoch int 変換）

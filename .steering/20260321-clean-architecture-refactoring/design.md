@@ -320,6 +320,7 @@ def _to_entity(self, acid: str, raw: dict) -> FirstMessage:
 
 **TTL 計算ロジックの段階的分離**:
 - **Phase 2**: `dynamo.py` 内で TTL 計算を関数として分離（`_calc_ttl(expire_at: str) -> int`）。入力は引き続き dict だが、dict 内の `expire_at`（現行で既に存在）から `ttl` を算出する形に変更。`save_messages` 内の `now + timedelta(seconds=ttl_seconds)` による直接計算を廃止し、`expire_at` → `ttl` の一方向変換に統一
+- **Phase 2**: `REALTIME_TTL_SECONDS` / `NON_REALTIME_TTL_SECONDS` を `services/constants.py` から `domain/constants.py` に移動する。Use Case の `_to_entity()` が `expire_at` 算出時にこれらの定数を使用するため、ドメイン定数として扱う（Phase 1 での `INVENTORY_LIMIT` 移動と同じ判断基準）
 - **Phase 3**: `save_messages` の入力を `FirstMessage` Entity に変更し、Entity の `expire_at` フィールドから `_calc_ttl()` を呼ぶ
 
 ### 9. Use Case: GetFirstMessages
