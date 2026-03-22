@@ -33,6 +33,7 @@ FirstMessages/
 ├── docker-compose.yml            # ローカル開発環境定義
 ├── .env.example                  # 環境変数テンプレート
 ├── .python-version               # Python バージョン指定
+├── phases/                       # リファクタリングフェーズ別スナップショット（開発参考用）
 ├── CLAUDE.md                     # Claude Code 設定
 └── README.md                     # プロジェクト説明
 ```
@@ -86,7 +87,7 @@ FirstMessages/
 **役割**: ビジネスロジックの実装（LangGraphワークフロー）
 
 **配置ファイル**:
-- `state.py`: グラフの状態定義（`SourceState` / `FirstMessageState` BaseModel）
+- `state.py`: グラフの状態定義（`FirstMessageState` TypedDict / `SourceState` dataclass）
 - `graph.py`: LangGraph StateGraph の構築・コンパイル
 - `llm_client.py`: JSONLレスポンスパース（SYSTEM_PROMPTは`domain/constants.py`に移動済み）
 - `guardrail.py`: コンテンツフィルタリングロジック
@@ -140,7 +141,7 @@ FirstMessages/
 
 **命名規則**:
 - サービス名のディレクトリ: snake_case
-- ファイル: `{サービス名}_client_{種別}.py`（種別: `interface`, `impl`, `mock`）
+- ファイル: `{サービス名}_client_{種別}.py`（種別: `impl`, `mock`）
 
 **依存関係**:
 - 依存可能: `domain/`（Gateway インターフェース）、外部API、SDK

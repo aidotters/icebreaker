@@ -9,8 +9,8 @@ def evaluate_fetch_results(state: FirstMessageState) -> dict:
     log = logger.bind(node="evaluate_fetch_results")
     log.info("node_started")
 
-    user_attributes = state.user_attributes
-    longterm_memory = state.longterm_memory
+    user_attributes = state["user_attributes"]
+    longterm_memory = state["longterm_memory"]
 
     used_defaults = False
     if not user_attributes.information:

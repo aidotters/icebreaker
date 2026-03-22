@@ -40,7 +40,7 @@ uv run mypy .
     - `use_cases/`: ユースケース（`GenerateFirstMessages`, `GetFirstMessages`）
     - `constants.py`: ドメイン定数（`SYSTEM_PROMPT`, `INVENTORY_LIMIT`, TTL定数等）
   - `services/`: Service レイヤー（LangGraphワークフロー）
-    - `state.py`: グラフの状態定義（`SourceState` / `FirstMessageState` BaseModel）
+    - `state.py`: グラフの状態定義（`FirstMessageState` TypedDict / `SourceState` dataclass）
     - `graph.py`: LangGraph StateGraph の構築・コンパイル
     - `llm_client.py`: JSONLレスポンスパース（`SYSTEM_PROMPT`は`domain/constants.py`に移動済み）
     - `guardrail.py`: コンテンツフィルタリング

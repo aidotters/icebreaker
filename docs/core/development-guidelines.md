@@ -52,9 +52,10 @@ class LlmClientOllama(LlmGateway): ...
 # 開発用モック: PascalCase + Mock サフィックス
 class UserAttributesClientMock(SourceGateway): ...
 
-# BaseModel: PascalCase
-class FirstMessageState(BaseModel): ...
-class SourceState(BaseModel): ...
+# TypedDict / dataclass: PascalCase
+class FirstMessageState(TypedDict, total=False): ...
+@dataclass
+class SourceState: ...
 ```
 
 ### コードフォーマット
@@ -84,11 +85,11 @@ line-length = 120
 # 外部データ取得: 失敗時はデフォルト値（SourceState で返却）
 try:
     client = get_user_attributes_client()
-    attributes = client.get_attributes(state.acid)
-    return {"user_attributes": SourceState(acid=state.acid, information=attributes)}
+    attributes = client.fetch(state["acid"])
+    return {"user_attributes": SourceState(acid=state["acid"], information=attributes)}
 except Exception as e:
     logger.error("failed to fetch user attributes", exception=str(e))
-    return {"user_attributes": SourceState(acid=state.acid)}
+    return {"user_attributes": SourceState(acid=state["acid"])}
 
 # バリデーション: HTTPExceptionで返却
 if not re.match(r"^[a-zA-Z0-9]{1,64}$", acid):

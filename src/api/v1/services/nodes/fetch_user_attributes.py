@@ -14,11 +14,11 @@ def fetch_user_attributes(state: FirstMessageState) -> dict:
     start = time.perf_counter()
     try:
         client = get_user_attributes_client()
-        attributes = client.fetch(state.acid)
+        attributes = client.fetch(state["acid"])
         elapsed_ms = round((time.perf_counter() - start) * 1000)
         log.info("node_completed", elapsed_ms=elapsed_ms, attribute_count=len(attributes))
-        return {"user_attributes": SourceState(acid=state.acid, information=attributes)}
+        return {"user_attributes": SourceState(acid=state["acid"], information=attributes)}
     except Exception as e:
         elapsed_ms = round((time.perf_counter() - start) * 1000)
         log.error("node_failed", exception=str(e), elapsed_ms=elapsed_ms)
-        return {"user_attributes": SourceState(acid=state.acid)}
+        return {"user_attributes": SourceState(acid=state["acid"])}

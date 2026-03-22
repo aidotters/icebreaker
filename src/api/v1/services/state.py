@@ -1,20 +1,22 @@
+from dataclasses import dataclass, field
 from typing import Any
 
-from pydantic import BaseModel, Field
+from typing_extensions import TypedDict
 
 
-class SourceState(BaseModel):
+@dataclass
+class SourceState:
     acid: str = ""
-    information: Any = Field(default_factory=list)
+    information: Any = field(default_factory=list)
 
 
-class FirstMessageState(BaseModel):
-    acid: str = ""
-    user_attributes: SourceState = Field(default_factory=lambda: SourceState(acid=""))
-    longterm_memory: SourceState = Field(default_factory=lambda: SourceState(acid=""))
-    prompt: str = ""
-    messages: list[dict] = Field(default_factory=list)
-    accumulated_messages: list[dict] = Field(default_factory=list)
-    retry_count: int = 0
-    error: str = ""
-    is_success: bool = False
+class FirstMessageState(TypedDict, total=False):
+    acid: str
+    user_attributes: SourceState
+    longterm_memory: SourceState
+    prompt: str
+    messages: list[dict]
+    accumulated_messages: list[dict]
+    retry_count: int
+    error: str
+    is_success: bool

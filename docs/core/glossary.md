@@ -223,15 +223,15 @@ Services    Infra        DB
 
 | ステータス | 値 | 意味 | 遷移条件 | 次の状態 |
 |----------|---|------|---------|---------|
-| 未表示 | 0 | 在庫として保持中 | GET /messages で返却時 | 表示済 (1) |
+| 未選択 | 0 | 在庫として保持中 | GET /messages で返却時 | 表示済 (1) |
 | 表示済 | 1 | ユーザーに表示済み | PUT /messages で選択時 | 選択済 (2) |
 | 選択済 | 2 | ユーザーが選択済み | - | 終了状態 |
 
 **状態遷移図**:
 ```mermaid
 stateDiagram-v2
-    [*] --> 未表示: メッセージ生成
-    未表示 --> 表示済: GET /messages
+    [*] --> 未選択: メッセージ生成
+    未選択 --> 表示済: GET /messages
     表示済 --> 選択済: PUT /messages
     選択済 --> [*]
 ```
@@ -256,19 +256,19 @@ stateDiagram-v2
 
 ### SourceState
 
-**定義**: ソース情報（ユーザー属性・長期記憶）を型安全に保持する Pydantic BaseModel。
+**定義**: ソース情報（ユーザー属性・長期記憶）を型安全に保持する dataclass。
 
 **主要フィールド**:
 - `acid`: アカウントID（`str`、デフォルト: `""`）
 - `information`: ソース情報（`Any`、デフォルト: `[]`）
 
-**説明**: `FirstMessageState` の `user_attributes` / `longterm_memory` フィールドの型として使用。ソース情報へのアクセスを `state.user_attributes.information` のように型安全に表現する。
+**説明**: `FirstMessageState` の `user_attributes` / `longterm_memory` フィールドの型として使用。ソース情報へのアクセスを `state["user_attributes"].information` のように表現する。
 
 **関連用語**: FirstMessageState
 
 ### FirstMessageState
 
-**定義**: LangGraph ワークフローの実行中に保持される状態オブジェクト (Pydantic BaseModel)。
+**定義**: LangGraph ワークフローの実行中に保持される状態オブジェクト (TypedDict, total=False)。LangGraph 公式推奨の TypedDict 構成に準拠。
 
 **主要フィールド**:
 - `acid`: アカウントID

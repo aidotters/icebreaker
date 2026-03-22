@@ -174,7 +174,7 @@ graph TD
 |------|-----|------|
 | message | String | メッセージ本文（100文字以内） |
 | source | String | 生成元（"llm" / "preset"） |
-| status | Number | 状態（0=未表示, 1=表示済, 2=選択済） |
+| status | Number | 状態（0=未選択, 1=表示済, 2=選択済） |
 | category | String | カテゴリ名 |
 | realtime | Boolean | リアルタイム性フラグ |
 | created_at | String | 作成日時（ISO 8601） |

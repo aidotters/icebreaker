@@ -9,8 +9,8 @@ def close_node(state: FirstMessageState) -> dict:
     log = logger.bind(node="close_node")
     log.info("node_started")
 
-    accumulated = state.accumulated_messages
-    messages = accumulated + state.messages
+    accumulated = state.get("accumulated_messages", [])
+    messages = accumulated + state.get("messages", [])
     for msg in messages:
         if "source" not in msg:
             msg["source"] = "llm"

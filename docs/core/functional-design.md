@@ -61,23 +61,24 @@ class FirstMessage:
 - `message`: 100文字以内、NGワードを含まないこと
 - `status`: 0 → 1 → 2 の順序でのみ遷移
 
-### エンティティ: FirstMessageState (グラフ状態)
+### グラフ状態: FirstMessageState (TypedDict) / SourceState (dataclass)
 
 ```python
-class SourceState(BaseModel):
+@dataclass
+class SourceState:
     acid: str = ""               # アカウントID
-    information: Any = Field(default_factory=list)  # ソース情報
+    information: Any = field(default_factory=list)  # ソース情報
 
-class FirstMessageState(BaseModel):
-    acid: str = ""               # アカウントID
-    user_attributes: SourceState = Field(default_factory=lambda: SourceState(acid=""))  # ユーザー属性データ
-    longterm_memory: SourceState = Field(default_factory=lambda: SourceState(acid=""))  # 過去の会話記録
-    prompt: str = ""             # LLM用プロンプト
+class FirstMessageState(TypedDict, total=False):
+    acid: str                    # アカウントID
+    user_attributes: SourceState # ユーザー属性データ
+    longterm_memory: SourceState # 過去の会話記録
+    prompt: str                  # LLM用プロンプト
     messages: list[dict]         # 生成メッセージ（現ラウンドの一時データ）
     accumulated_messages: list[dict]  # ラウンド間の累積メッセージ
-    retry_count: int = 0         # リトライ回数
-    error: str = ""              # エラーメッセージ
-    is_success: bool = False     # 成功フラグ
+    retry_count: int             # リトライ回数
+    error: str                   # エラーメッセージ
+    is_success: bool             # 成功フラグ
 ```
 
 ### ER図
@@ -306,14 +307,14 @@ GET /api/v1/first-message/messages
 {
   "messages": [
     {
-      "acid": "user123",
       "message_id": "550e8400-e29b-41d4-a716-446655440000",
       "message": "こんにちは！趣味は何ですか？",
       "source": "llm",
       "status": 1,
       "category": "趣味",
       "realtime": false,
-      "created_at": "2026-03-20T12:34:56.789012+00:00"
+      "created_at": "2026-03-20T12:34:56.789012+00:00",
+      "expire_at": "2026-03-27T12:34:56.789012+00:00"
     }
   ]
 }

@@ -96,9 +96,7 @@ class TestMakeFirstMessagesAllUsesFactory:
         ):
             from src.api.v1.services.nodes.make_first_messages_all import make_first_messages_all
 
-            from src.api.v1.services.state import FirstMessageState
-
-            result = make_first_messages_all(FirstMessageState(prompt="テストプロンプト"))
+            result = make_first_messages_all({"prompt": "テストプロンプト"})
 
             mock_llm_client.generate_messages.assert_called_once_with("テストプロンプト")
             assert len(result["messages"]) == 1

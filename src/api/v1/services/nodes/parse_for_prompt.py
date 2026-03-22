@@ -32,10 +32,10 @@ def parse_for_prompt(state: FirstMessageState) -> dict:
 
     prompt_parts = [
         _sanitize_source_data(
-            user_attrs_client.parse_for_prompt(state.user_attributes.information)
+            user_attrs_client.parse_for_prompt(state["user_attributes"].information)
         ),
         _sanitize_source_data(
-            longterm_memory_client.parse_for_prompt(state.longterm_memory.information)
+            longterm_memory_client.parse_for_prompt(state["longterm_memory"].information)
         ),
         PROMPT_INSTRUCTION,
     ]

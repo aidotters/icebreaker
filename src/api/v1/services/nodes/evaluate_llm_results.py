@@ -9,8 +9,8 @@ def evaluate_llm_results(state: FirstMessageState) -> dict:
     log = logger.bind(node="evaluate_llm_results")
     log.info("node_started")
 
-    messages = state.messages
-    error = state.error
+    messages = state.get("messages", [])
+    error = state.get("error", "")
 
     if error or not messages:
         log.warning("node_completed", detail="evaluation failed", error=error, message_count=len(messages))
