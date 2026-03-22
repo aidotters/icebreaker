@@ -1,4 +1,4 @@
-# FirstMessages
+# IceBreaker
 
 マッチングアプリ向けファーストメッセージ生成 API。クリーンアーキテクチャを適用し、Domain レイヤー（Entity, Value Object, Use Case, Gateway IF）を中心とした依存方向の統一を実現。
 

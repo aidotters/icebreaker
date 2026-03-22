@@ -271,7 +271,7 @@ def dynamodb():
 ```bash
 # 1. リポジトリのクローン
 git clone <repository-url>
-cd FirstMessages
+cd IceBreaker
 
 # 2. Python 依存関係のインストール
 uv sync

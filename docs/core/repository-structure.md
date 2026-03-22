@@ -3,7 +3,7 @@
 ## プロジェクト構造
 
 ```
-FirstMessages/
+IceBreaker/
 ├── src/                          # ソースコード
 │   ├── api/v1/                   # API v1 メインコード
 │   │   ├── router/               # Router レイヤー（HTTPエンドポイント）

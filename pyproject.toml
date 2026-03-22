@@ -1,7 +1,7 @@
 [project]
-name = "firstmessages"
+name = "icebreaker"
 version = "0.1.0"
-description = "First message generation agent - pre-refactoring reproduction"
+description = "Ice breaker message generation agent with clean architecture"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

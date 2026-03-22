@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-FirstMessages はクリーンアーキテクチャを適用した Python API プロジェクトです。ユーザー向けのファーストメッセージ生成機能を提供します。
+IceBreaker はクリーンアーキテクチャを適用した Python API プロジェクトです。ユーザー向けのファーストメッセージ生成機能を提供します。
 
 ## Commands
 
