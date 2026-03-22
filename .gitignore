@@ -14,3 +14,12 @@ wheels/
 
 # OS
 .DS_Store
+
+.claude/
+.steering/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+
