@@ -162,29 +162,60 @@
 
 **定義**: ソフトウェアの関心事を層に分離し、依存関係を一方向（外側→内側）に制限するアーキテクチャパターン。
 
-**本プロジェクトでの適用**: Router → Services → Infra の依存方向。各層はインターフェースを通じて疎結合に接続。
+**本プロジェクトでの適用**: Router → Domain ← Services/Infra/DB の依存方向。Domain レイヤーが中心（誰にも依存しない）。他の全レイヤーが Domain の Gateway インターフェースに依存する。
 
-**関連コンポーネント**: `router/`, `services/`, `infra/`
+**関連コンポーネント**: `router/`, `domain/`, `services/`, `infra/`, `db/`
 
 ```
 Router (外側)
     ↓
-Services (ビジネスロジック)
-    ↓
-Infra (内側/外部サービス)
+Domain (中心: Entity, VO, Use Case, Gateway IF)
+    ↑           ↑           ↑
+Services    Infra        DB
 ```
 
-### インターフェース分離パターン
+### Gateway/Repository パターン
 
-**定義**: 具象実装への依存をインターフェース（ABC）で抽象化し、ファクトリで実装を切り替えるパターン。
+**定義**: 具象実装への依存を Domain レイヤーの Gateway インターフェース（ABC）で抽象化し、Infrastructure/Data レイヤーがアダプターとして実装するパターン。
 
-**本プロジェクトでの適用**: `*_interface.py` / `*_impl.py` / `*_mock.py` の3ファイル構成。`factory.py` が Settings のフラグに基づき切替。
+**本プロジェクトでの適用**: `domain/gateways/` に ABC を定義（`SourceGateway`, `LlmGateway`, `MessageRepository`）、`infra/` と `db/` でアダプター実装。`factory.py` が Settings のフラグに基づき切替。
 
 ### StateGraph
 
 **定義**: LangGraph における状態管理グラフ。ノード（処理）とエッジ（遷移）で構成される。
 
 **本プロジェクトでの適用**: `graph.py` で11ノードを定義。並列実行（ファンアウト）、条件分岐、フォールバック、リトライループを宣言的に表現。
+
+### Entity（エンティティ）
+
+**定義**: 一意な識別子を持ち、ライフサイクルを通じて追跡されるドメインオブジェクト。
+
+**本プロジェクトでの適用**: `FirstMessage`（`domain/entities/first_message.py`）。永続化メッセージのビジネスモデルとして `message_id` で識別される。`@dataclass` で定義。
+
+### Value Object（値オブジェクト）
+
+**定義**: 識別子を持たず、属性の値によって等価性が決まる不変のドメインオブジェクト。
+
+**本プロジェクトでの適用**:
+- `MessageStatus`（`domain/value_objects/message_status.py`）: `IntEnum`（`UNSELECTED=0`, `DISPLAYED=1`, `SELECTED=2`）
+- `Inventory`（`domain/value_objects/inventory.py`）: `@dataclass(frozen=True)` で在庫/容量管理のビジネスルールをカプセル化
+
+### Use Case（ユースケース）
+
+**定義**: アプリケーション固有のビジネスフローをオーケストレーションするクラス。
+
+**本プロジェクトでの適用**:
+- `GenerateFirstMessages`（`domain/use_cases/generate_first_messages.py`）: POST用メッセージ生成
+- `GetFirstMessages`（`domain/use_cases/get_first_messages.py`）: GET用メッセージ取得（3分岐判定）
+
+### Gateway インターフェース
+
+**定義**: 外部依存への抽象化を Domain レイヤーで定義する ABC（Abstract Base Class）。
+
+**本プロジェクトでの適用**:
+- `SourceGateway`: 情報ソース共通インターフェース（`fetch()` + `parse_for_prompt()`）
+- `LlmGateway`: LLM呼び出しの抽象化（`generate_messages()`）
+- `MessageRepository`: メッセージ永続化の抽象化（`save_messages()`, `get_messages()`, `count_inventory()`, `batch_update_status()`）
 
 ## ステータス・状態
 

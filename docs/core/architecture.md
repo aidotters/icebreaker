@@ -38,63 +38,92 @@
 ### クリーンアーキテクチャ（レイヤードアーキテクチャ）
 
 ```
-┌─────────────────────────────┐
-│   Router レイヤー            │ ← HTTPリクエスト受付・レスポンス返却
-│   (src/api/v1/router/)      │
-├─────────────────────────────┤
-│   Service レイヤー           │ ← ビジネスロジック（LangGraphワークフロー）
-│   (src/api/v1/services/)    │
-├─────────────────────────────┤
-│   Infrastructure レイヤー    │ ← 外部サービス通信（インターフェース抽象化）
-│   (src/api/v1/infra/)       │
-├─────────────────────────────┤
-│   Data レイヤー              │ ← データ永続化（DynamoDB）
-│   (src/db/)                 │
-└─────────────────────────────┘
+┌─────────────────────────────────────┐
+│   Router レイヤー                     │ ← HTTP受付・レスポンス返却
+│   (src/api/v1/router/)              │
+├─────────────────────────────────────┤
+│   Domain レイヤー                     │ ← Entity, VO, Use Case, Gateway IF
+│   (src/api/v1/domain/)              │
+├─────────────────────────────────────┤
+│   Service レイヤー                    │ ← LangGraphワークフロー、ノード実装
+│   (src/api/v1/services/)            │
+├─────────────────────────────────────┤
+│   Infrastructure レイヤー             │ ← Gateway アダプター実装
+│   (src/api/v1/infra/)               │
+├─────────────────────────────────────┤
+│   Data レイヤー                       │ ← Repository アダプター実装
+│   (src/db/)                         │
+└─────────────────────────────────────┘
 ```
+
+依存方向: Router → Domain ← Services / Infra / DB
+（Domain は誰にも依存しない。他の全レイヤーが Domain の Gateway インターフェースに依存する）
 
 #### Router レイヤー (`src/api/v1/router/`)
 - **責務**: HTTPリクエストの受付、ヘッダー・パラメータバリデーション、レスポンス返却
-- **許可される操作**: Service レイヤーの呼び出し、Data レイヤーへのアクセス（在庫管理）
-- **禁止される操作**: LLM直接呼び出し、外部サービスへの直接通信
+- **許可される操作**: Domain レイヤーの Use Case 呼び出し（Factory 経由）
+- **禁止される操作**: LLM直接呼び出し、外部サービスへの直接通信、ビジネスロジックの実装
+- **例外**: PUT `/messages`（ステータス更新）は単純なDB更新のため、Use Case を経由せず `src/db/dynamo` の関数を直接呼び出す簡略化実装
+
+#### Domain レイヤー (`src/api/v1/domain/`)
+- **責務**: ビジネスエンティティ・値オブジェクト・ユースケースの定義、Gateway インターフェース（ポート）の定義
+- **許可される操作**: 標準ライブラリのみ使用（`dataclasses`, `enum`, `abc`）
+- **禁止される操作**: 外部ライブラリへの依存、他レイヤーのインポート
+- **主要コンポーネント**:
+  - `entities/first_message.py`: `FirstMessage` Entity（永続化メッセージのビジネスモデル）
+  - `value_objects/message_status.py`: `MessageStatus` IntEnum（UNSELECTED=0, DISPLAYED=1, SELECTED=2）
+  - `value_objects/inventory.py`: `Inventory` frozen dataclass（在庫/容量管理のビジネスルール）
+  - `gateways/source_gateway.py`: `SourceGateway` ABC（情報ソースの共通インターフェース）
+  - `gateways/llm_gateway.py`: `LlmGateway` ABC（LLM呼び出しの抽象化）
+  - `gateways/message_repository.py`: `MessageRepository` ABC（メッセージ永続化の抽象化）
+  - `use_cases/generate_first_messages.py`: `GenerateFirstMessages`（POST用メッセージ生成オーケストレーション）
+  - `use_cases/get_first_messages.py`: `GetFirstMessages`（GET用メッセージ取得オーケストレーション）
+  - `constants.py`: ドメイン定数（SYSTEM_PROMPT, INVENTORY_LIMIT, TTL定数等）
 
 #### Service レイヤー (`src/api/v1/services/`)
 - **責務**: LangGraphベースのワークフロー実行、LLM呼び出し、ガードレール適用
-- **許可される操作**: Infrastructure レイヤーの呼び出し
+- **許可される操作**: Infrastructure レイヤーの呼び出し（Factory 経由）
 - **禁止される操作**: HTTPレスポンスの直接構築
 
 #### Infrastructure レイヤー (`src/api/v1/infra/`)
-- **責務**: 外部サービスとの通信抽象化（インターフェース/実装/モックのパターン）
-- **許可される操作**: 外部API呼び出し
+- **責務**: Domain レイヤーの Gateway インターフェースのアダプター実装、外部サービスとの通信
+- **許可される操作**: 外部API呼び出し、Gateway インターフェースの実装
 - **禁止される操作**: ビジネスロジックの実装
 
 #### Data レイヤー (`src/db/`)
-- **責務**: DynamoDBとのCRUD操作
+- **責務**: DynamoDBとのCRUD操作、`MessageRepository` アダプター実装
+- **構成**: `dynamo.py`（低レベルDB操作）+ `dynamo_repository.py`（`DynamoMessageRepository`: `MessageRepository` ABC アダプター実装、Entity ↔ dict 変換、`expire_at` → `ttl` 変換）
 - **許可される操作**: DynamoDBへのアクセス
 - **禁止される操作**: ビジネスロジックの実装
 
-### インターフェース分離パターン
+### Gateway / Repository パターン
 
-各外部依存は `*_interface.py` / `*_impl.py` / `*_mock.py` の3ファイル構成で抽象化:
+外部依存は Domain レイヤーの Gateway インターフェース（ABC）を Infrastructure / Data レイヤーがアダプターとして実装する構造:
 
 ```
-infra/
-├── factory.py                          # ランタイム切替ファクトリ
-├── llm/                               # LLMクライアント
-│   ├── llm_client_interface.py        # ABC定義
-│   ├── llm_client_gemini.py           # Gemini API実装
-│   └── llm_client_ollama.py           # Ollama実装
+domain/gateways/                        # インターフェース定義（ポート）
+├── source_gateway.py                   # SourceGateway ABC（fetch + parse_for_prompt）
+├── llm_gateway.py                      # LlmGateway ABC（generate_messages）
+└── message_repository.py              # MessageRepository ABC（CRUD + 在庫カウント）
+
+infra/                                  # アダプター実装
+├── factory.py                          # ランタイム切替ファクトリ + Use Case ファクトリ
+├── llm/                               # LlmGateway アダプター
+│   ├── llm_client_gemini.py           # Gemini API実装（LlmGateway を実装）
+│   └── llm_client_ollama.py           # Ollama実装（LlmGateway を実装）
 ├── user_attributes/
-│   ├── user_attributes_client_interface.py  # ABC定義
-│   ├── user_attributes_client_impl.py       # 本番実装
-│   └── user_attributes_client_mock.py       # テスト・開発用モック
+│   ├── user_attributes_client_impl.py # SourceGateway を実装
+│   └── user_attributes_client_mock.py # 開発用モック（SourceGateway を実装）
 └── longterm_memory/
-    ├── longterm_memory_client_interface.py
-    ├── longterm_memory_client_impl.py
-    └── longterm_memory_client_mock.py
+    ├── longterm_memory_client_impl.py  # SourceGateway を実装
+    └── longterm_memory_client_mock.py  # 開発用モック（SourceGateway を実装）
+
+db/
+├── dynamo.py                          # 低レベルDB操作（テーブル作成、CRUD関数）
+└── dynamo_repository.py               # DynamoMessageRepository（MessageRepository アダプター実装）
 ```
 
-ファクトリが `Settings` の `use_mock_*` フラグ（longterm_memory, user_attributes）および `llm_provider` 設定（`"ollama"` / `"gemini"`）に基づき実装を切り替える。
+ファクトリが `Settings` の `use_mock_*` フラグ（longterm_memory, user_attributes）および `llm_provider` 設定（`"ollama"` / `"gemini"`）に基づき実装を切り替える。Use Case は `get_generate_use_case()` / `get_get_use_case()` ファクトリ関数で生成される。
 
 ### グラフベース処理（LangGraph StateGraph）
 

@@ -33,15 +33,24 @@ is_success = True
 class Settings(BaseSettings): ...
 class UpdateStatusRequest(BaseModel): ...
 
-# インターフェース (ABC): PascalCase + サフィックス
-class UserAttributesClientInterface(ABC): ...
-class LongtermMemoryClientInterface(ABC): ...
+# Entity: PascalCase + @dataclass
+class FirstMessage: ...  # domain/entities/
 
-# 実装: PascalCase + Impl サフィックス
-class UserAttributesClientImpl(UserAttributesClientInterface): ...
+# Value Object: PascalCase + @dataclass(frozen=True) or IntEnum
+class Inventory: ...     # domain/value_objects/
+class MessageStatus(IntEnum): ...  # domain/value_objects/
 
-# モック: PascalCase + Mock サフィックス
-class UserAttributesClientMock(UserAttributesClientInterface): ...
+# Gateway インターフェース (ABC): PascalCase（domain/gateways/ に配置）
+class SourceGateway(ABC): ...
+class LlmGateway(ABC): ...
+class MessageRepository(ABC): ...
+
+# アダプター実装: PascalCase + Client サフィックス
+class UserAttributesClientImpl(SourceGateway): ...
+class LlmClientOllama(LlmGateway): ...
+
+# 開発用モック: PascalCase + Mock サフィックス
+class UserAttributesClientMock(SourceGateway): ...
 
 # BaseModel: PascalCase
 class FirstMessageState(BaseModel): ...
@@ -91,31 +100,35 @@ if not re.match(r"^[a-zA-Z0-9]{1,64}$", acid):
 - `structlog.get_logger()` でロガーを取得
 - `structlog.contextvars.bind_contextvars()` で acid 等のリクエストスコープ情報をバインド
 
-### インターフェース分離パターン
+### Gateway/Repository パターン
 
-新しい外部サービスを追加する際は以下の3ファイルを作成:
+新しい外部サービスを追加する際の手順:
+
+1. **Gateway IF を `domain/gateways/` に定義**
+2. **アダプター実装を `infra/` に作成**（`*_impl.py` + `*_mock.py`）
+3. **`factory.py` にファクトリ関数を追加**、`config.py` にモックフラグを追加
 
 ```python
-# 1. インターフェース (*_interface.py)
+# 1. Gateway インターフェース (domain/gateways/new_service_gateway.py)
 from abc import ABC, abstractmethod
 
-class NewServiceClientInterface(ABC):
+class NewServiceGateway(ABC):
     @abstractmethod
-    def get_data(self, key: str) -> dict: ...
+    def fetch(self, key: str) -> dict: ...
 
-# 2. 実装 (*_impl.py)
-class NewServiceClientImpl(NewServiceClientInterface):
-    def get_data(self, key: str) -> dict:
+# 2. 実装 (infra/new_service/new_service_client_impl.py)
+class NewServiceClientImpl(NewServiceGateway):
+    def fetch(self, key: str) -> dict:
         # 本番API呼び出し
         ...
 
-# 3. モック (*_mock.py)
-class NewServiceClientMock(NewServiceClientInterface):
-    def get_data(self, key: str) -> dict:
+# 3. モック (infra/new_service/new_service_client_mock.py)
+class NewServiceClientMock(NewServiceGateway):
+    def fetch(self, key: str) -> dict:
         return {"mock": "data"}
 ```
 
-`factory.py` にファクトリ関数を追加し、`config.py` にモックフラグを追加。
+**情報ソース追加の定型パターン**: `SourceGateway` を実装するアダプターを `infra/` に作成 + グラフノード定義 + エッジ2本追加。
 
 ## Git運用ルール
 

@@ -32,35 +32,45 @@ uv run mypy .
 ### Key Directories
 - `src/api/v1/`: API v1 のソースコード
   - `logging_config.py`: structlog 初期化設定（`LOG_LEVEL`/`LOG_FORMAT` 環境変数で制御）
-  - `router/`: ルーティング層
-  - `services/`: ビジネスロジック層
+  - `router/`: Router レイヤー（Use Case 経由でドメインロジックを呼び出す）
+  - `domain/`: Domain レイヤー（誰にも依存しない中心層）
+    - `entities/`: エンティティ（`FirstMessage`）
+    - `value_objects/`: 値オブジェクト（`MessageStatus`, `Inventory`）
+    - `gateways/`: Gateway インターフェース（`SourceGateway`, `LlmGateway`, `MessageRepository` ABC）
+    - `use_cases/`: ユースケース（`GenerateFirstMessages`, `GetFirstMessages`）
+    - `constants.py`: ドメイン定数（`SYSTEM_PROMPT`, `INVENTORY_LIMIT`, TTL定数等）
+  - `services/`: Service レイヤー（LangGraphワークフロー）
     - `state.py`: グラフの状態定義（`SourceState` / `FirstMessageState` BaseModel）
     - `graph.py`: LangGraph StateGraph の構築・コンパイル
-    - `llm_client.py`: SYSTEM_PROMPT定義・JSONLレスポンスパース（LLM呼び出しは`infra/llm/`に移行済み）
+    - `llm_client.py`: JSONLレスポンスパース（`SYSTEM_PROMPT`は`domain/constants.py`に移動済み）
     - `guardrail.py`: コンテンツフィルタリング
     - `common.py`: 共通ユーティリティ
-    - `constants.py`: 定数定義
+    - `constants.py`: 定数定義（`domain/constants.py`から一部re-export）
     - `nodes/`: グラフベースの処理ノード
-  - `infra/`: インフラストラクチャ層（外部クライアント）
-    - `llm/`: LLMクライアント（Ollama/Gemma3 or Gemini切替、`LLM_PROVIDER` 環境変数で制御、デフォルト: `ollama`）
-    - `longterm_memory/`: 長期記憶クライアント
-    - `user_attributes/`: ユーザー属性クライアント
+  - `infra/`: Infrastructure レイヤー（Gateway アダプター実装）
+    - `factory.py`: クライアントファクトリ + Use Case ファクトリ
+    - `llm/`: LlmGateway アダプター（Ollama/Gemma3 or Gemini切替、`LLM_PROVIDER` 環境変数で制御）
+    - `longterm_memory/`: SourceGateway アダプター（長期記憶）
+    - `user_attributes/`: SourceGateway アダプター（ユーザー属性）
 - `src/db/`: データベース層（DynamoDB）
+    - `dynamo.py`: 低レベルDB操作（テーブル作成、CRUD関数）
+    - `dynamo_repository.py`: `MessageRepository` アダプター実装（`DynamoMessageRepository`、Entity ↔ dict 変換）
 - `tests/`: テストコード
 - `docs/`: ドキュメント
 
 ### Design Patterns
-- クリーンアーキテクチャ: router → services → infra の依存方向
-- インターフェース分離: `*_interface.py` でインターフェース定義、`*_impl.py` で実装、`*_mock.py` でモック
+- クリーンアーキテクチャ: Router → Domain ← Services/Infra/DB の依存方向（Domain が中心、誰にも依存しない）
+- Gateway/Repository パターン: `domain/gateways/` で ABC 定義、`infra/` と `db/` でアダプター実装
 - グラフベース処理: `services/graph.py` + `services/nodes/` でノードベースの処理フロー
 
 ### Data Flow
-1. `router/` がHTTPリクエストを受信
-2. `services/graph.py` がグラフベースの処理フローを実行
-3. 各 `nodes/` がデータ取得・LLM呼び出し・ガードレール適用・リトライ判定などを実行
+1. `router/` がHTTPリクエストを受信し、Factory 経由で Use Case を取得・実行
+2. Use Case が在庫確認・グラフ実行・Entity 変換・保存を統括
+3. `services/graph.py` がグラフベースの処理フローを実行
+4. 各 `nodes/` がデータ取得・LLM呼び出し・ガードレール適用・リトライ判定などを実行
    - ガードレール通過後、有効メッセージが `RETURN_COUNT` 未満の場合は `next_round` → `make_first_messages_all` のループで再生成（最大 `MAX_RETRY_COUNT` 回）
-4. `infra/` が外部サービス（LLM、長期記憶、ユーザー属性）と通信
-5. `db/dynamo.py` がメッセージ保存時にTTL・expire_atを付与し、取得時に期限切れレコードをフィルタ
+5. `infra/` が外部サービス（LLM、長期記憶、ユーザー属性）と通信
+6. `db/dynamo_repository.py` の `DynamoMessageRepository` が `FirstMessage` Entity を受け取り、`dynamo.py` 経由で DynamoDB に保存（`expire_at` → TTL 変換）。取得時に期限切れレコードをフィルタ
 
 ### Configuration
 - 環境変数: `.env` (`.env.example` を参照)

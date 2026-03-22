@@ -74,41 +74,41 @@ phases/
 ## 受け入れ条件
 
 ### Phase 0: 原本保存
-- [ ] `phases/phase-0-original/` に現行コードベースのスナップショットが保存されている
-- [ ] git tag `phase-0-original` が付与されている
+- [x] `phases/phase-0-original/` に現行コードベースのスナップショットが保存されている
+- [x] git tag `phase-0-original` が付与されている
 
 ### Phase 1: ドメイン層定義 + 逆依存解消
-- [ ] `phases/phase-1-domain/` にスナップショットが保存されている
-- [ ] `src/api/v1/domain/entities/` に `FirstMessage` Entity が `dataclass` で定義され、`message_id`, `acid`, `status`, `realtime`, `expire_at`, `created_at`, メッセージ本文を持つ
-- [ ] `src/api/v1/domain/value_objects/` に `MessageStatus` が Enum として定義され、`UNSELECTED=0`, `DISPLAYED=1`, `SELECTED=2` を持つ
-- [ ] `src/api/v1/domain/value_objects/` に `Inventory` が `frozen dataclass` で定義され、在庫容量計算ロジック（`max(0, INVENTORY_LIMIT - count)`）を持つ
-- [ ] `SYSTEM_PROMPT` が `src/api/v1/domain/constants.py` に移動され、`infra/llm/` が `services/` をインポートしていない
-- [ ] `ruff check .` でリントエラーが0件
-- [ ] `mypy .` で型エラーが0件
-- [ ] `uv run pytest` で既存テストがすべてパスする
+- [x] `phases/phase-1-domain/` にスナップショットが保存されている
+- [x] `src/api/v1/domain/entities/` に `FirstMessage` Entity が `dataclass` で定義され、`message_id`, `acid`, `status`, `realtime`, `expire_at`, `created_at`, メッセージ本文を持つ
+- [x] `src/api/v1/domain/value_objects/` に `MessageStatus` が Enum として定義され、`UNSELECTED=0`, `DISPLAYED=1`, `SELECTED=2` を持つ
+- [x] `src/api/v1/domain/value_objects/` に `Inventory` が `frozen dataclass` で定義され、在庫容量計算ロジック（`max(0, INVENTORY_LIMIT - count)`）を持つ
+- [x] `SYSTEM_PROMPT` が `src/api/v1/domain/constants.py` に移動され、`infra/llm/` が `services/` をインポートしていない
+- [x] `ruff check .` でリントエラーが0件
+- [x] `mypy .` で型エラーが0件
+- [x] `uv run pytest` で既存テストがすべてパスする
 
 ### Phase 2: Repository/Gateway インターフェース定義
-- [ ] `phases/phase-2-interfaces/` にスナップショットが保存されている
-- [ ] `src/api/v1/domain/gateways/` に `SourceGateway`, `LlmGateway`, `GuardrailGateway`, `MessageRepository` のインターフェース（ABC）が定義されている
-- [ ] `dynamo.py` の `count_inventory` から在庫カウントのビジネスロジック（realtime/non-realtime 分離）がドメイン層の `Inventory` に移動している
-- [ ] `dynamo.py` の `save_messages` から TTL 計算ロジックが `MessageRepository` アダプター実装に移動し、Entity の `expire_at` から変換される
-- [ ] 既存 `infra/` クライアントがそれぞれ対応する Gateway インターフェースのアダプターとして機能している
-- [ ] `uv run pytest` で既存テストがすべてパスする
+- [x] `phases/phase-2-interfaces/` にスナップショットが保存されている
+- [x] `src/api/v1/domain/gateways/` に `SourceGateway`, `LlmGateway`, ~~`GuardrailGateway`~~, `MessageRepository` のインターフェース（ABC）が定義されている（GuardrailGateway は実装方針変更により不要: ガードレールはグラフのリトライループと不可分）
+- [x] `dynamo.py` の `count_inventory` から在庫カウントのビジネスロジック（realtime/non-realtime 分離）がドメイン層の `Inventory` に移動している
+- [x] `dynamo.py` の `save_messages` から TTL 計算ロジックが `MessageRepository` アダプター実装に移動し、Entity の `expire_at` から変換される
+- [x] 既存 `infra/` クライアントがそれぞれ対応する Gateway インターフェースのアダプターとして機能している
+- [x] `uv run pytest` で既存テストがすべてパスする
 
 ### Phase 3: Router→Domain 接続
-- [ ] `phases/phase-3-integration/` にスナップショットが保存されている
-- [ ] `src/api/v1/domain/use_cases/` に `GenerateFirstMessages` Use Case が定義されている
-- [ ] `first_message.py` と `first_message_generate.py` の在庫容量計算（計3箇所）が Use Case に集約され、Router に重複がない
-- [ ] Router が Use Case 経由でドメインロジックを呼び出している
-- [ ] API の外部インターフェース（リクエスト/レスポンス形式）が変更前と同一
-- [ ] `uv run pytest` で既存テストがすべてパスする
+- [x] `phases/phase-3-integration/` にスナップショットが保存されている
+- [x] `src/api/v1/domain/use_cases/` に `GenerateFirstMessages` Use Case が定義されている
+- [x] `first_message.py` と `first_message_generate.py` の在庫容量計算（計3箇所）が Use Case に集約され、Router に重複がない
+- [x] Router が Use Case 経由でドメインロジックを呼び出している
+- [x] API の外部インターフェース（リクエスト/レスポンス形式）が変更前と同一
+- [x] `uv run pytest` で既存テストがすべてパスする
 
 ### Phase 4: 全体最適化
-- [ ] `phases/phase-4-optimization/` にスナップショットが保存されている
-- [ ] SourceGateway の新規追加手順が「Gateway 実装 + ノード定義 + エッジ2本追加」の定型パターンとして実装されている
-- [ ] 新規ドメインロジック（Entity, Value Object, Use Case）に対するユニットテストが存在する
-- [ ] テストカバレッジが 80% 以上
-- [ ] `uv run pytest` で全テストがパスする
+- [x] `phases/phase-4-optimization/` にスナップショットが保存されている
+- [x] SourceGateway の新規追加手順が「Gateway 実装 + ノード定義 + エッジ2本追加」の定型パターンとして実装されている
+- [x] 新規ドメインロジック（Entity, Value Object, Use Case）に対するユニットテストが存在する
+- [x] テストカバレッジが 80% 以上
+- [x] `uv run pytest` で全テストがパスする
 
 ## 成功指標
 

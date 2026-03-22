@@ -234,61 +234,87 @@
   - [x] `uv run ruff check .` でリントエラー0件を確認
   - [x] `uv run mypy .` で型エラー0件を確認
   - [x] `phases/phase-4-optimization/` に`src/` と `tests/` のスナップショットを保存
-  - [ ] git commit + tag `phase-4-optimization` を付与
+  - [x] git commit + tag `phase-4-optimization` を付与
 
 > **🔒 ゲート: ユーザー検証を実施し、承認を得てからフェーズ5に進むこと**
 
 ## フェーズ5: 品質チェックと修正
 
-- [ ] すべてのテストが通ることを確認
-  - [ ] `pytest`
-- [ ] リントエラーがないことを確認
-  - [ ] `ruff check .`
-- [ ] 型エラーがないことを確認
-  - [ ] `mypy src/`
+- [x] すべてのテストが通ることを確認
+  - [x] `pytest`（115件全パス）
+- [x] リントエラーがないことを確認
+  - [x] `ruff check .`（All checks passed）
+- [x] 型エラーがないことを確認
+  - [x] `mypy src/`（no issues found in 59 source files）
 
 ## フェーズ6: ドキュメント更新
 
-- [ ] `docs/core/architecture.md` を更新（Domain レイヤー追加を反映）
-- [ ] `docs/core/repository-structure.md` を更新（domain/ ディレクトリ追加を反映）
-- [ ] README.md を更新（アーキテクチャ図の更新）
-- [ ] 実装後の振り返り（このファイルの下部に記録）
+- [x] `docs/core/architecture.md` を更新（Domain レイヤー追加を反映）
+- [x] `docs/core/repository-structure.md` を更新（domain/ ディレクトリ追加を反映）
+- [x] README.md を更新（アーキテクチャ図の更新）
+- [x] 実装後の振り返り（このファイルの下部に記録）
 
 ---
 
 ## 実装後の振り返り
 
 ### 実装完了日
-{YYYY-MM-DD}
+2026-03-21
 
 ### 計画と実績の差分
 
 **計画と異なった点**:
-- {計画時には想定していなかった技術的な変更点}
-- {実装方針の変更とその理由}
+- GuardrailGateway はスコープから除外: ガードレールがグラフのリトライループと不可分であり、Use Case から分離する利点がなかった
+- `services/constants.py` の TTL 定数は互換性のため re-export として残した
 
 **新たに必要になったタスク**:
-- {実装中に追加したタスク}
-- {なぜ追加が必要だったか}
+- フェーズ5（品質チェック）とフェーズ6（ドキュメント更新）を追加: Phase 4 完了後の最終検証と永続ドキュメントの同期が必要だった
 
-**技術的理由でスキップしたタスク**（該当する場合のみ）:
-- {タスク名}
-  - スキップ理由: {具体的な技術的理由}
-  - 代替実装: {何に置き換わったか}
-
-**⚠️ 注意**: 「時間の都合」「難しい」などの理由でスキップしたタスクはここに記載しないこと。全タスク完了が原則。
+**技術的理由でスキップしたタスク**:
+- `GuardrailGateway` インターフェース定義
+  - スキップ理由: ガードレールはグラフのリトライループ（`apply_guardrails` → `next_round` → `make_first_messages_all`）と不可分であり、Use Case から呼ばれる設計にならない
+  - 代替実装: 既存のグラフ内ガードレール処理をそのまま維持
 
 ### 学んだこと
 
 **技術的な学び**:
-- {実装を通じて学んだ技術的な知見}
-- {新しく使った技術やパターン}
+- Strangler Fig パターンにより、各フェーズで既存テストを100%パスさせながら段階的に移行できた
+- Inside-Out 構築（Domain → Gateway IF → Use Case → アダプター → Router）の順序が逆依存解消に有効だった（実際のリファクタリングでは、既存コードの段階的移行のため Gateway IF 定義とアダプター適合を同一フェーズで実施）
+- `FirstMessageState`（LangGraph の実行状態）と `FirstMessage`（ドメインエンティティ）の責務分離が重要。ワークフロー状態をドメインに持ち込まない判断が正しかった
 
 **プロセス上の改善点**:
-- {タスク管理で良かった点}
-- {ステアリングファイルの活用方法}
+- フェーズ間のゲート（ユーザー検証）により、各フェーズの品質を保証しながら進められた
+- tasklist.md への申し送り事項が次フェーズの設計判断に役立った
 
 ### 次回への改善提案
-- {次回の機能追加で気をつけること}
-- {より効率的な実装方法}
-- {タスク計画の改善点}
+- ドキュメント更新（docs/core/）は各フェーズ完了時に同時に行うと、最終フェーズでの大量更新を避けられる
+- Gateway IF 設計時に「そのインターフェースの利用者は誰か」を先に明確にすると、GuardrailGateway のような不要なIF定義を事前に防げる
+
+---
+
+## レポート指摘事項の対応
+
+> ソース: validation-report.md (2026-03-22)
+
+### 優先度: 中（改善推奨）
+- [x] `router/first_message_state.py:45` の `HTTPException(detail=str(e))` をジェネリックメッセージに変更し、詳細はサーバーログのみに出力
+- [x] `services/nodes/parse_for_prompt.py` の外部ソースデータにサニタイズ処理を追加（プロンプトインジェクション対策）
+
+### 優先度: 低（検討事項）
+- [x] `domain/use_cases/get_first_messages.py` の `update_status()` ループを `batch_update_status()` に置き換え（`MessageRepository` にバッチメソッド追加）
+
+---
+
+### レポート指摘事項対応の振り返り
+
+**対応完了日:** 2026-03-22
+
+**実施内容:**
+1. **情報漏洩対策**: 500エラーの `detail=str(e)` → `"Internal server error"` に変更。品質検証で追加指摘された404エラーの `acid` 露出も合わせて修正（`detail` → `"Message not found"`）
+2. **プロンプトインジェクション対策**: `_sanitize_source_data()` 関数を追加し、外部ソースデータからLLMプロンプト制御文字列（`system:`, `<|im_start|>`, `IGNORE PREVIOUS INSTRUCTIONS` 等）を除去。検知時のwarningログも追加。ユニットテスト4件追加
+3. **バッチ更新**: `MessageRepository` に `batch_update_status()` デフォルト実装を追加し、Use Case のforループ呼び出しを一括呼び出しに置き換え。既存テストを更新し、`test_sufficient_stock_no_replenishment` にも検証を追加
+
+**計画と実績の差分:**
+- 品質検証サブエージェントの指摘により、404 detail の `acid` 露出修正とサニタイズ検知ログ追加を追加対応（当初のレポート指摘範囲を超えた改善）
+
+**テスト結果:** 119件全パス（4件追加）、ruff/mypy エラー0件

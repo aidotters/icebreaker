@@ -28,7 +28,7 @@ def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_aci
         if not found:
             raise HTTPException(
                 status_code=404,
-                detail=f"Message {request.message_id} with status=1 not found for acid {acid}",
+                detail="Message not found",
             )
         update_message_status(acid, request.message_id, new_status=2)
 
@@ -42,6 +42,6 @@ def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_aci
     except Exception as e:
         elapsed_ms = round((time.perf_counter() - start) * 1000)
         logger.error("request_failed", exception=str(e), elapsed_ms=elapsed_ms)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error")
     finally:
         structlog.contextvars.clear_contextvars()

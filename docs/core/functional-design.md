@@ -6,16 +6,18 @@
 graph TB
     Client[クライアント]
     Router[Router レイヤー<br/>FastAPI]
+    Domain[Domain レイヤー<br/>Use Case / Entity / VO]
     Service[Service レイヤー<br/>LangGraph]
-    Infra[Infrastructure レイヤー<br/>外部サービス抽象]
-    DB[(DynamoDB)]
+    Infra[Infrastructure レイヤー<br/>Gateway アダプター]
+    DB[(DynamoDB<br/>MessageRepository)]
     LLM[LLMプロバイダ<br/>Ollama/Gemma3 or Gemini]
     ExtUA[ユーザー属性API]
     ExtLM[長期記憶API]
 
     Client -->|HTTP| Router
-    Router --> Service
-    Router --> DB
+    Router -->|Use Case| Domain
+    Domain --> Service
+    Domain --> DB
     Service --> Infra
     Infra --> LLM
     Infra --> ExtUA
@@ -36,22 +38,23 @@ graph TB
 
 ## データモデル定義
 
-### エンティティ: FirstMessage
+### エンティティ: FirstMessage (`domain/entities/first_message.py`)
 
 ```python
-{
-    "acid": str,               # アカウントID (HASH キー)
-    "message_id": str,         # UUID (RANGE キー)
-    "message": str,            # メッセージ本文 (100文字以内)
-    "source": str,             # 生成元 ("llm" | "preset")
-    "status": int,             # 状態 (0=未表示, 1=表示済, 2=選択済)
-    "category": str,           # カテゴリ名
-    "realtime": bool,          # リアルタイム性フラグ
-    "created_at": str,         # 作成日時 (ISO 8601)
-    "ttl": int,                # DynamoDB TTL用Unixタイムスタンプ (realtime: +2時間, non-realtime: +7日)
-    "expire_at": str,          # 有効期限 (ISO 8601)。GET時にアプリ側でフィルタに使用
-}
+@dataclass
+class FirstMessage:
+    message_id: str            # UUID (RANGE キー)
+    acid: str                  # アカウントID (HASH キー)
+    message: str               # メッセージ本文 (100文字以内)
+    source: str                # 生成元 ("llm" | "preset")
+    category: str              # カテゴリ名
+    realtime: bool             # リアルタイム性フラグ
+    expire_at: str             # 有効期限 (ISO 8601)
+    created_at: str            # 作成日時 (ISO 8601)
+    status: MessageStatus = MessageStatus.UNSELECTED  # 状態 (UNSELECTED=0, DISPLAYED=1, SELECTED=2)
 ```
+
+**注**: `ttl`（DynamoDB TTL用Unixタイムスタンプ）は技術属性であり Entity には含めない。`MessageRepository` アダプター実装が `expire_at` から変換する。
 
 **制約**:
 - `acid`: 英数字1〜64文字 (`^[a-zA-Z0-9]{1,64}$`)
@@ -144,6 +147,17 @@ def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_aci
     """メッセージステータスを更新。"""
 ```
 
+### Domain: Use Cases (`domain/use_cases/`)
+
+**GenerateFirstMessages** (POST用):
+- 在庫確認 → グラフ実行 → FirstMessageState→FirstMessage Entity 変換 → 容量内のみ保存
+- 在庫容量計算を `Inventory` Value Object に委譲
+
+**GetFirstMessages** (GET用):
+- 3分岐判定: ストック不足時の同期生成、在庫十分だが補充必要時のバックグラウンド生成フラグ、在庫十分時の即時返却
+- `_select_messages()`: リアルタイム優先ソート（`realtime=True` → `False`、同一カテゴリ内は `created_at` 昇順）
+- ステータス更新（返却メッセージを `DISPLAYED` に一括変更）
+
 ### Service: graph.py (LangGraphワークフロー)
 
 **責務**:
@@ -153,19 +167,23 @@ def update_status(request: UpdateStatusRequest, acid: str = Depends(validate_aci
 
 **依存関係**:
 - `services/nodes/*` の各ノード関数
-- `services/llm_client.py`（SYSTEM_PROMPT定義・JSONLレスポンスパース）
+- `services/llm_client.py`（JSONLレスポンスパース。`SYSTEM_PROMPT` は `domain/constants.py` に移動済み）
 - `services/guardrail.py`（コンテンツフィルタリング）
 
 ### Infrastructure: factory.py
 
 **責務**:
-- Settings のモックフラグに基づきクライアント実装を切り替え
+- Settings のモックフラグに基づき Gateway アダプター実装を切り替え
+- Use Case のファクトリ関数を提供
 
 **インターフェース**:
 ```python
-def get_llm_client() -> LlmClientInterface: ...
-def get_user_attributes_client() -> UserAttributesClientInterface: ...
-def get_longterm_memory_client() -> LongtermMemoryClientInterface: ...
+def get_llm_client() -> LlmGateway: ...
+def get_user_attributes_client() -> SourceGateway: ...
+def get_longterm_memory_client() -> SourceGateway: ...
+def get_message_repository() -> MessageRepository: ...
+def get_generate_use_case() -> GenerateFirstMessages: ...
+def get_get_use_case() -> GetFirstMessages: ...
 ```
 
 ## ユースケース図
@@ -176,34 +194,43 @@ def get_longterm_memory_client() -> LongtermMemoryClientInterface: ...
 sequenceDiagram
     participant Client
     participant Router
-    participant DB as DynamoDB
+    participant UseCase as GetFirstMessages
+    participant DB as MessageRepository
+    participant GenUC as GenerateFirstMessages
     participant Service as LangGraph
-    participant LLM as LLMプロバイダ
 
     Client->>Router: GET /messages (X-Account-Id: xxx)
-    Router->>DB: count_inventory(acid)
+    Router->>UseCase: execute(acid)
+    UseCase->>DB: count_inventory(acid)
 
-    alt 在庫 >= 3件
-        DB-->>Router: items
-        Router->>DB: update_message_status(1)
+    alt 在庫 >= RETURN_COUNT
+        UseCase->>DB: get_messages(acid)
+        UseCase->>UseCase: _select_messages()
+        UseCase->>DB: batch_update_status(DISPLAYED)
+        UseCase-->>Router: GetMessagesResult(needs_background_generation=?)
         Router-->>Client: {messages: [...]}
-        Router->>Service: [バックグラウンド] 在庫補充
-    else 在庫 < 3件
-        Router->>Service: make_first_message_json(acid)
-        Service->>LLM: generate_messages(prompt)
-        LLM-->>Service: JSONL response
-        Service-->>Router: messages
-        Router->>DB: save_messages(acid, messages)
+        opt needs_background_generation == True
+            Router->>GenUC: [バックグラウンド] execute(acid)
+        end
+    else 在庫 < RETURN_COUNT
+        UseCase->>GenUC: execute(acid)
+        GenUC->>Service: graph.invoke(acid)
+        Service-->>GenUC: messages
+        GenUC->>DB: save_messages(entities)
+        UseCase->>UseCase: _select_messages()
+        UseCase->>DB: batch_update_status(DISPLAYED)
+        UseCase-->>Router: GetMessagesResult
         Router-->>Client: {messages: [...]}
     end
 ```
 
 **フロー説明**:
 1. クライアントが `X-Account-Id` ヘッダーにacidを指定してGETリクエスト送信
-2. DynamoDBから在庫を確認
-3. 在庫が十分なら既存メッセージを返却（ステータスを1に更新）
-4. 在庫不足なら即時生成して返却
-5. バックグラウンドで在庫補充を実行
+2. Router が Factory 経由で `GetFirstMessages` Use Case を取得・実行
+3. Use Case が `MessageRepository` で在庫を確認
+4. 在庫が十分なら `_select_messages()` でリアルタイム優先ソートし返却（ステータスを `DISPLAYED` に一括更新）
+5. 在庫不足なら `GenerateFirstMessages` Use Case で同期生成して返却
+6. `needs_background_generation == True` の場合、Router がバックグラウンドで在庫補充
 
 ### ユースケース2: メッセージ生成 (POST /messages)
 
@@ -211,18 +238,21 @@ sequenceDiagram
 sequenceDiagram
     participant Client
     participant Router
+    participant UseCase as GenerateFirstMessages
+    participant DB as MessageRepository
     participant Service as LangGraph
     participant Infra as Infra Layer
     participant LLM as LLMプロバイダ
-    participant DB as DynamoDB
 
     Client->>Router: POST /messages (X-Account-Id: xxx)
-    Router->>DB: count_inventory(acid)
+    Router->>UseCase: execute(acid)
+    UseCase->>DB: count_inventory(acid)
 
     alt 在庫満杯
+        UseCase-->>Router: {skipped: true}
         Router-->>Client: {skipped: true}
     else 在庫余裕あり
-        Router->>Service: make_first_message_json(acid)
+        UseCase->>Service: graph.invoke(acid)
         Service->>Infra: fetch_user_attributes(acid)
         Service->>Infra: fetch_longterm_memory(acid)
         Infra-->>Service: attributes, memories
@@ -230,13 +260,17 @@ sequenceDiagram
         Service->>LLM: generate_messages(prompt)
         LLM-->>Service: JSONL (5件)
         Service->>Service: evaluate + guardrails
-        Service-->>Router: messages
-        Router->>DB: save_messages(acid, messages)
+        Service-->>UseCase: messages
+        UseCase->>UseCase: _to_entity() 変換
+        UseCase->>DB: save_messages(entities)
+        UseCase-->>Router: {messages, saved_count}
         Router-->>Client: {messages: [...], saved_count: N}
     end
 ```
 
 ### ユースケース3: ステータス更新 (PUT /messages)
+
+> **注**: 本エンドポイントは単純なステータス更新のため、Use Case / Repository を経由せず Router が `src/db/dynamo` の関数を直接呼び出す簡略化実装を採用している。
 
 ```mermaid
 sequenceDiagram
@@ -396,9 +430,9 @@ PUT /api/v1/first-message/messages
 - 条件を満たした場合またはリトライ上限到達時は `close_node` へ進む
 - リトライ上限到達時は取得できた分だけ返却（エラーにしない）
 
-#### ステップ5: メタデータ付与
-- `accumulated_messages` + `messages` を統合
-- `message_id` (UUID)、`source`、`status=0` を各メッセージに付与
+#### ステップ5: メタデータ付与・Entity 変換
+- `accumulated_messages` + `messages` を統合（`close_node` が `message`, `realtime`, `category`, `source` のみを含む dict を返す）
+- Use Case の `_to_entity()` が `message_id` (UUID)、`status=UNSELECTED`、`expire_at`、`created_at` を付与し `FirstMessage` Entity に変換
 
 ### 在庫管理アルゴリズム
 
@@ -454,11 +488,17 @@ PUT /api/v1/first-message/messages
 
 ## テスト戦略
 
+### ドメインテスト
+- Entity テスト: `FirstMessage` の生成・デフォルト値（`test_domain_entities.py`）
+- Value Object テスト: `MessageStatus` の Enum 値、`Inventory` の容量計算・境界値（`test_domain_value_objects.py`）
+- Use Case テスト: `GenerateFirstMessages` の Entity 変換・保存件数制御、`GetFirstMessages` の3分岐判定・ソート・選択（`test_domain_use_cases.py`）
+
 ### ユニットテスト
 - 各ノード関数の入出力テスト
 - ガードレールロジック（NGワード検出、文字数チェック）
 - LLMレスポンスのJSONLパース
 - 条件分岐ルーティング
+- プロンプトインジェクション対策サニタイズ
 
 ### 統合テスト
 - LangGraphワークフロー全体の正常系実行

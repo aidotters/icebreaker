@@ -8,7 +8,7 @@ from src.api.v1.domain.entities.first_message import FirstMessage
 from src.api.v1.domain.gateways.message_repository import MessageRepository
 from src.api.v1.domain.use_cases.generate_first_messages import GenerateFirstMessages
 from src.api.v1.domain.value_objects.message_status import MessageStatus
-from src.api.v1.services.constants import RETURN_COUNT
+from src.api.v1.domain.constants import RETURN_COUNT
 
 logger = structlog.get_logger()
 
@@ -51,10 +51,11 @@ class GetFirstMessages:
         stored = self.message_repository.get_messages(acid, status_filter=[0, 1])
         selected = self._select_messages(stored, RETURN_COUNT)
 
-        for msg in selected:
-            self.message_repository.update_status(
-                acid, msg.message_id, MessageStatus.DISPLAYED
-            )
+        self.message_repository.batch_update_status(
+            acid,
+            [msg.message_id for msg in selected],
+            MessageStatus.DISPLAYED,
+        )
 
         return GetMessagesResult(
             messages=selected,

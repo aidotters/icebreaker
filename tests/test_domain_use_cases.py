@@ -155,7 +155,9 @@ class TestGetFirstMessagesBranching:
         mock_gen.execute.assert_not_called()
         assert len(result.messages) == 3
         assert result.needs_background_generation is True
-        assert mock_repo.update_status.call_count == 3
+        mock_repo.batch_update_status.assert_called_once()
+        call_args = mock_repo.batch_update_status.call_args
+        assert len(call_args[0][1]) == 3  # 3 message_ids
 
     def test_sufficient_stock_no_replenishment(self):
         """ストック >= RETURN_COUNT かつ !needs_replenishment → 返却のみ"""
@@ -170,6 +172,7 @@ class TestGetFirstMessagesBranching:
         mock_gen.execute.assert_not_called()
         assert len(result.messages) == 3
         assert result.needs_background_generation is False
+        mock_repo.batch_update_status.assert_called_once()
 
 
 class TestGetFirstMessagesSelectMessages:

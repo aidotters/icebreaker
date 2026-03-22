@@ -18,3 +18,8 @@ class MessageRepository(ABC):
 
     @abstractmethod
     def update_status(self, acid: str, message_id: str, status: int) -> None: ...
+
+    def batch_update_status(self, acid: str, message_ids: list[str], status: int) -> None:
+        """複数メッセージのステータスを一括更新する。デフォルトはループ呼び出し。"""
+        for message_id in message_ids:
+            self.update_status(acid, message_id, status)
